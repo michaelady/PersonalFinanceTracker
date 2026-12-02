@@ -40,6 +40,16 @@ class FirestoreUserCloudStore implements UserCloudStore {
     });
   }
 
+  @override
+  Future<void> deleteUserData(String uid) async {
+    try {
+      await _doc(uid).delete();
+    } on FirebaseException catch (e) {
+      if (e.code == 'not-found') return;
+      rethrow;
+    }
+  }
+
   static DateTime _parseUpdatedAt(Object? value) {
     if (value is Timestamp) return value.toDate().toUtc();
     if (value is DateTime) return value.toUtc();

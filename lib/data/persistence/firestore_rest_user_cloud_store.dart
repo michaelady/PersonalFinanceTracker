@@ -41,6 +41,11 @@ class FirestoreRestUserCloudStore implements UserCloudStore {
     });
   }
 
+  @override
+  Future<void> deleteUserData(String uid) {
+    return _client.deleteDocument(_path(uid));
+  }
+
   static DateTime _parseUpdatedAt(Object? value) {
     if (value is DateTime) return value.toUtc();
     if (value is String) {

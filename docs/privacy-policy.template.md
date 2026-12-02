@@ -1,10 +1,13 @@
-# Privacy policy template (placeholder)
+# Privacy policy
 
-**This is not legal advice.** Adrian must have a real privacy policy reviewed before Play submission. The hosted placeholder is `web/privacy.html` (GitHub Pages: https://michaelady.github.io/PersonalFinanceTracker/privacy.html).
+The policy that ships with the site is [`web/privacy.html`](../web/privacy.html), published at:
 
-Play Console → Store settings / App content → Privacy policy URL must point at a public page. After you publish the real policy, either:
+https://michaelady.github.io/PersonalFinanceTracker/privacy.html
 
-1. Replace `web/privacy.html` and deploy web, or
-2. Host the policy elsewhere and rebuild the app with `--dart-define=PRIVACY_POLICY_URL=https://your-final-url`.
+Account deletion (Play’s web URL requirement) is [`web/delete-account.html`](../web/delete-account.html):
 
-Suggested sections for the final document: who the operator is, what financial and account data is stored, on-device vs Firestore, Google sign-in, third-party APIs (FX and quotes), OCR if used, retention, deletion, children, contact email, and the effective date.
+https://michaelady.github.io/PersonalFinanceTracker/delete-account.html
+
+This file is not a second policy. If a lawyer revises the wording, edit `web/privacy.html` and deploy the web app. The in-app links default to those URLs (`lib/legal/zentho_legal.dart`) and can be overridden with `--dart-define=PRIVACY_POLICY_URL=...` and `--dart-define=ACCOUNT_DELETION_URL=...`.
+
+Play Data safety answers that match the page: [`play-data-safety.md`](play-data-safety.md).

@@ -12,6 +12,7 @@ class FirestoreRestClient {
     String? projectId,
     String? apiKey,
     this.tokenProvider,
+    this.appCheckTokenProvider,
   })  : _http = httpClient ?? http.Client(),
         _projectId = projectId ?? DefaultFirebaseOptions.web.projectId,
         _apiKey = apiKey ?? DefaultFirebaseOptions.web.apiKey;
@@ -20,6 +21,7 @@ class FirestoreRestClient {
   final String _projectId;
   final String _apiKey;
   final Future<String?> Function()? tokenProvider;
+  final Future<String?> Function()? appCheckTokenProvider;
   final _uuid = const Uuid();
 
   String get _docsBase =>
@@ -92,6 +94,10 @@ class FirestoreRestClient {
     final token = await tokenProvider?.call();
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
+    }
+    final appCheck = await appCheckTokenProvider?.call();
+    if (appCheck != null && appCheck.isNotEmpty) {
+      headers['X-Firebase-AppCheck'] = appCheck;
     }
     final encoded = body == null ? null : jsonEncode(body);
     switch (method) {

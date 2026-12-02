@@ -13,6 +13,9 @@ import '../../domain/services/portfolio_math.dart';
 import '../../domain/services/supported_currencies.dart';
 import '../../domain/services/yahoo_lots_csv.dart';
 import '../auth/auth_service.dart';
+import '../crypto/household_seal.dart';
+import '../crypto/ledger_vault.dart';
+import '../crypto/vault_cipher.dart';
 import '../persistence/firestore_household_cloud_store.dart';
 import '../persistence/local_store.dart';
 import '../persistence/user_cloud_store.dart';
@@ -28,13 +31,17 @@ class FinanceRepository extends ChangeNotifier {
     QuoteClient? quoteClient,
     AuthService? auth,
     UserCloudStore? userCloud,
+    LedgerVault? ledgerVault,
+    HouseholdSealer? householdSealer,
     this.refreshRatesOnInit = true,
   })  : _store = store ?? LocalStore(),
         _fx = fxService ?? FxRateService(),
         _householdCloud = householdCloud ?? _defaultHouseholdCloud(),
         _injectedQuoteClient = quoteClient,
         _auth = auth ?? const SignedOutAuthService(),
-        _userCloud = userCloud ?? const NoOpUserCloudStore() {
+        _userCloud = userCloud ?? const NoOpUserCloudStore(),
+        _ledgerVault = ledgerVault,
+        _householdSealer = householdSealer ?? HouseholdSealer() {
     _authSub = _auth.authStateChanges().listen((_) {
       notifyListeners();
     });
@@ -57,6 +64,8 @@ class FinanceRepository extends ChangeNotifier {
   final QuoteClient? _injectedQuoteClient;
   final AuthService _auth;
   final UserCloudStore _userCloud;
+  final LedgerVault? _ledgerVault;
+  final HouseholdSealer _householdSealer;
   final bool refreshRatesOnInit;
   final _uuid = const Uuid();
   static const _quotePause = Duration(milliseconds: 280);
@@ -150,7 +159,7 @@ class FinanceRepository extends ChangeNotifier {
       twelveDataToken = await _store.loadTwelveDataToken();
       snapshotUpdatedAt = await _store.loadUpdatedAt();
       if (_auth.currentUser != null) {
-        await _reconcileUserCloud();
+        await _afterSignedIn();
       }
     } catch (e) {
       error = e.toString();
@@ -348,6 +357,33 @@ class FinanceRepository extends ChangeNotifier {
 
   bool get cloudAccountsAvailable => _auth.isAvailable;
 
+  bool get vaultEnabled => _ledgerVault != null;
+
+  bool get vaultUnlocked => _ledgerVault?.isUnlocked ?? true;
+
+  bool get vaultNeedsSetup {
+    final vault = _ledgerVault;
+    return vault != null &&
+        vault.metaLoaded &&
+        !vault.hasMeta &&
+        !emailVerificationRequired;
+  }
+
+  bool get vaultNeedsUnlock {
+    final vault = _ledgerVault;
+    return vault != null &&
+        vault.metaLoaded &&
+        vault.hasMeta &&
+        !vault.isUnlocked &&
+        !emailVerificationRequired;
+  }
+
+  bool get emailVerificationRequired =>
+      _auth.currentUser?.needsEmailVerification ?? false;
+
+  /// Recovery key for the unlocked vault. Null until create or unlock.
+  String? get recoveryKey => _ledgerVault?.recoveryKey;
+
   bool get _hasUploadableLocal =>
       settings.onboardingComplete ||
       accounts.isNotEmpty ||
@@ -373,10 +409,20 @@ class FinanceRepository extends ChangeNotifier {
     }
   }
 
+  bool get _cloudSyncBlocked {
+    final user = _auth.currentUser;
+    if (user == null) return true;
+    if (user.needsEmailVerification) return true;
+    final vault = _ledgerVault;
+    if (vault != null && !vault.isUnlocked) return true;
+    return false;
+  }
+
   Future<void> _pushUserCloudIfSignedIn() async {
     final user = _auth.currentUser;
     if (user == null || _applyingUserCloud) return;
     if (!_hasUploadableLocal) return;
+    if (_cloudSyncBlocked) return;
     try {
       final updatedAt = snapshotUpdatedAt ?? DateTime.now().toUtc();
       snapshotUpdatedAt = updatedAt;
@@ -434,6 +480,42 @@ class FinanceRepository extends ChangeNotifier {
     }
   }
 
+  Future<void> _afterSignedIn() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    if (user.needsEmailVerification) {
+      accountSyncing = false;
+      accountSyncMessage =
+          'Check ${user.email ?? 'your inbox'} and verify it before encrypted sync. '
+          'Zentho will not upload until the address is verified.';
+      notifyListeners();
+      return;
+    }
+    final vault = _ledgerVault;
+    if (vault != null) {
+      await vault.prepare(user.uid);
+      if (!vault.isUnlocked) {
+        accountSyncing = false;
+        accountSyncMessage = vault.hasMeta
+            ? 'Enter your sync passphrase to decrypt this account. '
+                'A forgotten passphrase cannot be recovered.'
+            : 'Create a sync passphrase before the first upload. '
+                'If you forget it, Zentho cannot recover the cloud copy.';
+        notifyListeners();
+        return;
+      }
+    }
+    await _reconcileUserCloud();
+  }
+
+  void _requirePassword(String password) {
+    if (password.length < 8 || password.trim().length < 8) {
+      throw const SignInException(
+        'Use a password of at least 8 characters.',
+      );
+    }
+  }
+
   Future<void> signInWithGoogle() async {
     accountSyncError = null;
     accountSyncing = true;
@@ -446,11 +528,148 @@ class FinanceRepository extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+    await _afterSignedIn();
+  }
+
+  Future<void> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    _requirePassword(password);
+    accountSyncError = null;
+    accountSyncing = true;
+    notifyListeners();
+    try {
+      await _auth.signUpWithEmail(email: email, password: password);
+    } catch (e) {
+      accountSyncError = signInErrorMessage(e);
+      accountSyncing = false;
+      notifyListeners();
+      rethrow;
+    }
+    await _afterSignedIn();
+  }
+
+  Future<void> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    if (email.trim().isEmpty || password.isEmpty) {
+      throw const SignInException('Enter your email and password.');
+    }
+    accountSyncError = null;
+    accountSyncing = true;
+    notifyListeners();
+    try {
+      await _auth.signInWithEmail(email: email, password: password);
+    } catch (e) {
+      accountSyncError = signInErrorMessage(e);
+      accountSyncing = false;
+      notifyListeners();
+      rethrow;
+    }
+    await _afterSignedIn();
+  }
+
+  Future<void> resendVerificationEmail() async {
+    await _auth.sendEmailVerification();
+    accountSyncMessage = 'Verification email sent.';
+    notifyListeners();
+  }
+
+  Future<void> refreshEmailVerification() async {
+    accountSyncing = true;
+    accountSyncError = null;
+    notifyListeners();
+    try {
+      await _auth.reloadUser();
+    } catch (e) {
+      accountSyncError = signInErrorMessage(e);
+      accountSyncing = false;
+      notifyListeners();
+      rethrow;
+    }
+    await _afterSignedIn();
+  }
+
+  Future<String> createSyncPassphrase(String passphrase) async {
+    final user = _auth.currentUser;
+    final vault = _ledgerVault;
+    if (user == null || vault == null) {
+      throw const SignInException('Sign in before creating a sync passphrase.');
+    }
+    if (user.needsEmailVerification) {
+      throw const SignInException('Verify your email before encrypting sync.');
+    }
+    final recovery = await vault.create(user.uid, passphrase);
     await _reconcileUserCloud();
+    return recovery;
+  }
+
+  Future<void> unlockSyncPassphrase(String passphrase) async {
+    final user = _auth.currentUser;
+    final vault = _ledgerVault;
+    if (user == null || vault == null) {
+      throw const SignInException('Sign in before unlocking.');
+    }
+    try {
+      await vault.unlock(user.uid, passphrase);
+    } on VaultCryptoException catch (e) {
+      throw SignInException(e.message);
+    }
+    await _reconcileUserCloud();
+  }
+
+  Future<void> unlockWithRecoveryKey(String recoveryKey) async {
+    final user = _auth.currentUser;
+    final vault = _ledgerVault;
+    if (user == null || vault == null) {
+      throw const SignInException('Sign in before unlocking.');
+    }
+    try {
+      await vault.unlockWithRecoveryKey(user.uid, recoveryKey);
+    } on VaultCryptoException catch (e) {
+      throw SignInException(e.message);
+    }
+    await _reconcileUserCloud();
+  }
+
+  Future<void> deleteCloudAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const SignInException('Sign in before deleting the account.');
+    }
+    accountSyncing = true;
+    accountSyncError = null;
+    notifyListeners();
+    try {
+      await _ledgerVault?.delete(user.uid);
+      await _userCloud.deleteUserData(user.uid);
+      final householdId = settings.householdCloudId;
+      if (householdId != null && householdId.isNotEmpty) {
+        try {
+          await _householdCloud.delete(householdId);
+        } catch (_) {
+          // The login and personal ledger are the account-deletion contract.
+        }
+      }
+      await _auth.deleteAccount();
+      _ledgerVault?.lock();
+      lastCloudSyncedAt = null;
+      accountSyncMessage =
+          'Account deleted. The copy on this device is still here until you clear all data.';
+    } catch (e) {
+      accountSyncError = signInErrorMessage(e);
+      rethrow;
+    } finally {
+      accountSyncing = false;
+      notifyListeners();
+    }
   }
 
   Future<void> signOut() async {
     await _auth.signOut();
+    _ledgerVault?.lock();
     lastCloudSyncedAt = null;
     accountSyncMessage = null;
     accountSyncError = null;
@@ -650,13 +869,14 @@ class FinanceRepository extends ChangeNotifier {
       if (settings.householdCloudId != null &&
           settings.householdCloudId!.isNotEmpty) {
         cloudId = settings.householdCloudId!;
+        final sealed = await _householdSealer.seal(doc);
         try {
-          await _householdCloud.update(cloudId, doc.toJson());
+          await _householdCloud.update(cloudId, sealed);
         } on StateError {
-          cloudId = await _householdCloud.create(doc.toJson());
+          cloudId = await _householdCloud.create(sealed);
         }
       } else {
-        cloudId = await _householdCloud.create(doc.toJson());
+        cloudId = await _householdCloud.create(await _householdSealer.seal(doc));
       }
 
       settings = settings.copyWith(
@@ -718,7 +938,7 @@ class FinanceRepository extends ChangeNotifier {
       if (raw == null) {
         throw StateError('Invite link expired or household not found');
       }
-      final remote = HouseholdCloudDocument.fromJson(raw);
+      final remote = await _householdSealer.open(raw, inviteKey: inviteKey);
       if (remote.inviteKey != inviteKey) {
         throw StateError('Invite key does not match this household');
       }
@@ -788,7 +1008,10 @@ class FinanceRepository extends ChangeNotifier {
       if (!pushOnly) {
         final raw = await _householdCloud.read(cloudId);
         if (raw != null) {
-          final remote = HouseholdCloudDocument.fromJson(raw);
+          final remote = await _householdSealer.open(
+            raw,
+            inviteKey: inviteKey,
+          );
           if (remote.inviteKey != inviteKey) {
             throw StateError('Remote household invite key mismatch');
           }
@@ -841,10 +1064,11 @@ class FinanceRepository extends ChangeNotifier {
             ),
           ),
         );
+        final sealed = await _householdSealer.seal(doc);
         try {
-          await _householdCloud.update(cloudId, doc.toJson());
+          await _householdCloud.update(cloudId, sealed);
         } on StateError {
-          final newId = await _householdCloud.create(doc.toJson());
+          final newId = await _householdCloud.create(sealed);
           settings = settings.copyWith(
             householdCloudId: newId,
             householdUpdatedAt: updatedAt,

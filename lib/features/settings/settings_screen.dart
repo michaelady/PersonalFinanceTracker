@@ -12,6 +12,7 @@ import '../../domain/models/models.dart';
 import '../../domain/services/csv_data_exchange.dart';
 import '../../legal/zentho_legal.dart';
 import '../../theme/zentho_colors.dart';
+import '../../widgets/finance_disclaimer.dart';
 import '../../widgets/responsive.dart';
 import '../accounts/accounts_screen.dart';
 import '../bills/bill_scan_flow.dart';
@@ -266,10 +267,11 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _openPrivacyPolicy(context),
               ),
               const SizedBox(height: 24),
+              const FinanceDisclaimer(),
+              const SizedBox(height: 8),
               Text(
-                'Offline-first · Google account syncs this device · '
-                'share household by invite link · '
-                'market quotes are delayed and not investment advice',
+                'Offline-first. An optional account syncs an encrypted copy. '
+                'Household invite links are separate. Market quotes are delayed.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],

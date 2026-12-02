@@ -5,6 +5,27 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import 'auth_service.dart';
 
+String firebaseAuthErrorMessage(FirebaseAuthException error) {
+  switch (error.code) {
+    case 'email-already-in-use':
+      return 'An account already exists for that email.';
+    case 'invalid-email':
+      return 'Enter a valid email address.';
+    case 'weak-password':
+      return 'Use a longer password (at least 8 characters).';
+    case 'wrong-password':
+    case 'invalid-credential':
+    case 'user-not-found':
+      return 'Email or password is incorrect.';
+    case 'too-many-requests':
+      return 'Too many attempts. Wait and try again.';
+    case 'requires-recent-login':
+      return 'Sign in again, then delete the account.';
+    default:
+      return error.message ?? 'Sign-in failed';
+  }
+}
+
 /// Google sign-in via Firebase Auth.
 ///
 /// Web (GitHub Pages) uses [FirebaseAuth.signInWithPopup]. Android uses the
@@ -53,9 +74,90 @@ class FirebaseAuthService implements AuthService {
 
     final user = cred.user;
     if (user == null) {
-      throw StateError('Google sign-in was cancelled');
+      throw const SignInException('Google sign-in was cancelled');
     }
     return _map(user)!;
+  }
+
+  @override
+  Future<AuthUser> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final cred = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final user = cred.user;
+      if (user == null) {
+        throw const SignInException('Could not create the account');
+      }
+      await user.sendEmailVerification();
+      return _map(user)!;
+    } on FirebaseAuthException catch (e) {
+      throw SignInException(firebaseAuthErrorMessage(e));
+    }
+  }
+
+  @override
+  Future<AuthUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final user = cred.user;
+      if (user == null) {
+        throw const SignInException('Could not sign in');
+      }
+      return _map(user)!;
+    } on FirebaseAuthException catch (e) {
+      throw SignInException(firebaseAuthErrorMessage(e));
+    }
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const SignInException('Not signed in');
+    }
+    try {
+      await user.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      throw SignInException(firebaseAuthErrorMessage(e));
+    }
+  }
+
+  @override
+  Future<AuthUser> reloadUser() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const SignInException('Not signed in');
+    }
+    await user.reload();
+    final fresh = _auth.currentUser;
+    if (fresh == null) {
+      throw const SignInException('Not signed in');
+    }
+    return _map(fresh)!;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const SignInException('Not signed in');
+    }
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      throw SignInException(firebaseAuthErrorMessage(e));
+    }
   }
 
   Future<UserCredential> _signInNative(GoogleAuthProvider provider) async {
@@ -97,10 +199,16 @@ class FirebaseAuthService implements AuthService {
 
   static AuthUser? _map(User? user) {
     if (user == null) return null;
+    final providers = [
+      for (final provider in user.providerData)
+        if (provider.providerId.isNotEmpty) provider.providerId,
+    ];
     return AuthUser(
       uid: user.uid,
       email: user.email,
       displayName: user.displayName,
+      emailVerified: user.emailVerified,
+      providerIds: providers.isEmpty ? const ['google.com'] : providers,
     );
   }
 }

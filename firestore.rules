@@ -1,21 +1,46 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Personal ledger: only the signed-in user may read/write their tree.
-    // Path used by the app: users/{uid}/data/snapshot
+    // Personal data lives only under users/{uid}. The signed-in user can
+    // read and delete their own documents. Creates and updates must be
+    // ciphertext (ledger) or a wrapped data key (vault). Plaintext ledger
+    // fields are rejected. A forgotten passphrase is not stored here.
     match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.snapshot == null
+        && request.resource.data.accounts == null
+        && request.resource.data.transactions == null
+        && request.resource.data.holdings == null
+        && request.resource.data.passphrase == null
+        && request.resource.data.recoveryKey == null
+        && (request.resource.data.ciphertext != null
+            || request.resource.data.wrappedDek != null);
     }
 
-    // Household invite docs. Unsigned-in users share via unguessable
-    // document ids + inviteKey (`?hh=<id>&k=<inviteKey>`).
+    // Household invite links are not accounts. Members may be signed out.
+    // The body is ciphertext sealed with the invite key, which is not stored.
+    // The key hash must stay the same on update. Everything else is denied.
     match /households/{householdId} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasAll(['inviteKey', 'snapshot', 'updatedAt'])
-                    && request.resource.data.inviteKey is string
-                    && request.resource.data.inviteKey.size() >= 8;
-      allow update: if request.resource.data.inviteKey == resource.data.inviteKey;
-      allow delete: if true;
+      allow read, delete: if true;
+      // `write` covers create and update. On create, resource is null.
+      // On delete, this condition fails and the delete rule above still allows it.
+      allow write: if request.resource.data.ciphertext != null
+        && request.resource.data.snapshot == null
+        && request.resource.data.inviteKey == null
+        && request.resource.data.accounts == null
+        && request.resource.data.transactions == null
+        && request.resource.data.holdings == null
+        && request.resource.data.passphrase == null
+        && (resource == null
+            || request.resource.data.inviteKeyHash == resource.data.inviteKeyHash);
+    }
+
+    // Default deny for every other path. `if false` does not grant access,
+    // so it does not override the matches above.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

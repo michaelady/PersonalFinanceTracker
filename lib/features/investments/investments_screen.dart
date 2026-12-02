@@ -13,6 +13,7 @@ import '../../domain/models/models.dart';
 import '../../domain/services/portfolio_math.dart';
 import '../../domain/services/supported_currencies.dart';
 import '../../theme/zentho_colors.dart';
+import '../../widgets/finance_disclaimer.dart';
 import '../../widgets/money_text.dart';
 import '../../widgets/responsive.dart';
 import '../../widgets/sheet_inset.dart';
@@ -215,6 +216,8 @@ class _InvestmentsScreenState extends State<InvestmentsScreen>
               'are delayed and not investment advice.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
+            const SizedBox(height: 8),
+            const FinanceDisclaimer(),
             const SizedBox(height: 16),
             Wrap(
               spacing: 8,

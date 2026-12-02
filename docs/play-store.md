@@ -4,7 +4,7 @@ Checklist for publishing the Android app. This is an operations guide, not legal
 
 **Do not commit keystores, `android/key.properties`, or Play / Firebase secrets.**
 
-Live web (also hosts the privacy placeholder): https://michaelady.github.io/PersonalFinanceTracker/
+Live web (hosts the privacy policy and the account-deletion page): https://michaelady.github.io/PersonalFinanceTracker/
 
 ## Identity (do not change after the first upload)
 
@@ -13,7 +13,7 @@ Live web (also hosts the privacy placeholder): https://michaelady.github.io/Pers
 | App name (listing + launcher) | Zentho |
 | Dart package (`pubspec.yaml` `name`) | `zentho` |
 | Android `applicationId` / `namespace` | `com.zentho.zentho` |
-| Version | `pubspec.yaml` `version: 1.0.4+12` → Play `versionName` **1.0.4**, `versionCode` **12** |
+| Version | `pubspec.yaml` `version: 1.0.5+13` → Play `versionName` **1.0.5**, `versionCode` **13** |
 
 Play treats `applicationId` as the app’s identity. Changing it later creates a different app.
 
@@ -67,10 +67,11 @@ Play App Signing: in Play Console enable it (required for new apps). Play holds 
 ### Store listing (draft copy — edit to taste)
 
 - **Short description** (80 chars max): `Household budgets, multi-currency, and investment foresight.`
-- **Full description**: Zentho is a personal finance tracker for households. Keep shared and private ledgers, convert currencies, set budgets and goals, import CSV, and follow stock/ETF holdings. Works offline on this device; optional Google sign-in syncs the same ledger through Firestore.
+- **Full description**: Zentho is a personal finance tracker for households. It does not hold or move money and it is not financial advice. Keep shared and private ledgers, convert currencies, set budgets and goals, import CSV, and follow stock/ETF holdings. Works offline on this device. Optional Google or email sign-in syncs an encrypted copy; a forgotten passphrase cannot be recovered.
 - **App category**: typically **Finance**.
 - **Contact email**: required. Website: `https://michaelady.github.io/PersonalFinanceTracker/`
-- **Privacy policy URL** (required for this app): until you publish a real policy, the placeholder is `https://michaelady.github.io/PersonalFinanceTracker/privacy.html`. **Replace this URL after a real policy is finalized** (Settings in the app uses the same default; override with `--dart-define=PRIVACY_POLICY_URL=...`).
+- **Privacy policy URL** (required): `https://michaelady.github.io/PersonalFinanceTracker/privacy.html` (source `web/privacy.html`). Override the in-app link with `--dart-define=PRIVACY_POLICY_URL=...` if you move it.
+- **Account deletion URL** (required for apps that offer accounts): `https://michaelady.github.io/PersonalFinanceTracker/delete-account.html`. The same action exists in the app under Account → Delete account. Data safety answers: [`docs/play-data-safety.md`](play-data-safety.md).
 
 ### Graphics
 
@@ -98,24 +99,17 @@ Likely **18+** (personal financial data). If you select under-18, COPPA / Famili
 - **Advertising ID**: Zentho does not use ads; declare **no advertising ID** unless a dependency adds it (Play will flag the merged manifest).
 - **Data safety**: fill from the table below. This is not a substitute for a privacy policy.
 
-## 4. Data safety (draft answers)
+## 4. Data safety
 
-Review in Play Console; these match the current codebase.
+Fill the form from [`docs/play-data-safety.md`](play-data-safety.md). Short version:
 
-| Data type | Collected? | Shared with other companies? | Purpose |
-| --- | --- | --- | --- |
-| Email (Google account) | Optional, if user signs in | Processed by Google (Firebase Auth) | App functionality (account) |
-| Name (Google display name) | Optional, if user signs in | Processed by Google | App functionality |
-| Financial info (user-entered transactions, accounts, budgets, holdings) | Yes, on device; also in Firestore if signed in | Not sold. Firestore is Google Cloud acting as processor for the operator | App functionality |
-| User-generated content in the ledger | Same as financial info | Same | App functionality |
-| Device or other IDs | Firebase / Google sign-in may use account identifiers | Google | App functionality |
-
-Also declare:
-
-- Data encrypted **in transit** (HTTPS; cleartext disabled).
-- Users can **delete** on-device data via Settings → Clear all data. Document how you delete the Firestore `users/{uid}` document if you offer account deletion (add that flow or a support email before claiming in-app deletion of cloud data).
+- Optional account (Google or email/password). Email verification is required before an email account syncs.
+- Financial data stays on device if the user never signs in. If they sign in, Firestore stores AES-GCM ciphertext under `users/{uid}` only. The passphrase is not uploaded and cannot be reset.
+- Encrypted in transit (HTTPS).
+- Delete account in the app, and `https://michaelady.github.io/PersonalFinanceTracker/delete-account.html` if they cannot open the app.
 - Android cloud backup of app data is **off**.
-- Optional quote API tokens stay on device and are not uploaded.
+- Optional quote API tokens stay on the device.
+- Bill scan on Android sends the photo to OCR.space. Web scan stays in the browser.
 
 Permissions (merged manifest — justify in Play if asked):
 
@@ -127,13 +121,16 @@ Permissions (merged manifest — justify in Play if asked):
 
 Photo/video library permissions are stripped so Play’s Photo and Video policy is not triggered; gallery uses the system picker.
 
-## 5. Firebase / Google sign-in (Android)
+## 5. Firebase / Google sign-in / App Check (Android)
 
-Package `com.zentho.zentho` currently talks to project `zentho-db83e` using the **web** client config (in-app browser OAuth on Android). For Play:
+Package `com.zentho.zentho` talks to the Firebase project in `lib/firebase_options.dart`. Until `androidAppId` and `androidApiKey` are filled in, Android keeps using the **web** client (in-app browser OAuth plus Identity Toolkit) and does **not** call Play Integrity.
 
-1. Firebase console → add an **Android** app with package `com.zentho.zentho` if you want native Play services later (optional for the current web-OAuth path).
-2. Add **SHA-1 and SHA-256** of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity) so Google sign-in and any future native SDK keep working.
-3. Do not commit `google-services.json` secrets beyond the usual public client file if you add one.
+For Play:
+
+1. Follow [`docs/firebase-deploy.md`](firebase-deploy.md): Google and email/password auth, Firestore rules, reCAPTCHA v3 site key, Android app registration.
+2. Add **SHA-1 and SHA-256** of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity).
+3. Put the Android app id and API key into `lib/firebase_options.dart`. A release build then initializes App Check with **Play Integrity**. Debug builds use the App Check debug provider; register that token before you enforce App Check.
+4. Do not commit a service-account JSON. A `google-services.json` is unnecessary while the Dart config holds the public client fields.
 
 ## 6. Upload and test tracks
 
@@ -169,9 +166,10 @@ base64 -i "$HOME/zentho-upload-keystore.jks" | tr -d '\n'
 
 - [ ] Generate and back up the upload keystore; create `android/key.properties` locally
 - [ ] Confirm Play package id stays `com.zentho.zentho`
-- [ ] Finalize privacy policy (replace `web/privacy.html`) and set the Play listing URL
+- [ ] Confirm `web/privacy.html` and `web/delete-account.html` are deployed, and paste both URLs into Play
 - [ ] Play developer account / contact email / physical address if Play asks
 - [ ] 512×512 icon, 1024×500 feature graphic, phone screenshots
 - [ ] Data safety + content rating + target audience in Console
-- [ ] Firebase SHA-1 / SHA-256 for the Play signing keys
+- [ ] Firebase SHA-1 / SHA-256, reCAPTCHA v3 site key, Android app id, then App Check enforcement
+- [ ] `firebase deploy --only firestore:rules` after this ciphertext build is what users run
 - [ ] First AAB on Internal testing, then production

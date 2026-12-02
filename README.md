@@ -4,7 +4,7 @@ Personal finance tracker with household budgets, multi-currency conversion, shar
 
 ## Highlights
 
-- Offline-first local storage (SharedPreferences). Optional **Google sign-in** stores the same ledger in Cloud Firestore so it syncs across devices. New users can sign in on the first-run screen (same accounts as User / Settings).
+- Offline-first local storage (SharedPreferences). Optional **Google or email** sign-in stores an **encrypted** copy of the ledger in Cloud Firestore. Guest use never uploads. The same sign-in is on first-run, User, and Settings.
 - Same-device household profiles with **Shared** / **Private** visibility
 - Main currency + per-account / per-transaction currency (**USD, EUR, GBP, JPY, CAD, AUD, CHF, RON**)
 - Online FX refresh at app/site start (Frankfurter → open.er-api fallback), offline defaults otherwise
@@ -21,19 +21,27 @@ https://michaelady.github.io/PersonalFinanceTracker/
 
 Deployed automatically via GitHub Actions (`.github/workflows/deploy-web.yml`) on pushes to `main`.
 
-## Accounts (Google / Firebase)
+## Accounts and encrypted sync
 
-Unsigned-in use stays fully local. Signing in with Google (first-run setup, Settings, or User) writes `FinanceSnapshot` JSON to Firestore at `users/{uid}/data/snapshot` plus `updatedAt`. Quote API tokens and the quote cache stay on the device only.
+Unsigned-in use stays fully local. The app does not upload until `lib/firebase_options.dart` has a real web `apiKey`, `appId`, and `projectId` (placeholders such as `YOUR_` or `FILL_IN` keep local-only mode).
 
-Household invite links (`?hh=` + `k=`, stored in Firestore `households/{id}`) are **not** identity and work without signing in.
+Signing in (first-run, Settings, or User):
+
+- **Google**, or **email and password**. Email accounts must open the verification message before anything is uploaded.
+- You then create a **sync passphrase**. Zentho derives a key with PBKDF2-HMAC-SHA256 (600,000 iterations, random salt) and encrypts accounts, transactions, and holdings with AES-GCM before upload. Firestore stores ciphertext at `users/{uid}/data/snapshot` and wrapped keys at `users/{uid}/vault/keys`. The passphrase is not saved and **cannot be recovered** if you forget it.
+- The app shows a **recovery key** you can copy. Keep it outside Zentho. It is the other way to decrypt the cloud copy.
+- Quote API tokens and the quote cache stay on the device only.
+- **Delete account** removes the Firestore documents and the Firebase Auth user. The on-device copy remains until you clear all data. The public deletion page is `web/delete-account.html`.
+
+Household invite links (`?hh=` + `k=`) are **not** identity and work without signing in. The shared document is ciphertext sealed with the invite key. The key is not stored in Firestore.
 
 ### Client config
 
-Public web SDK values live in `lib/firebase_options.dart` (project `zentho-db83e`). The web `apiKey` is not a secret. **Never commit a service-account JSON.** Analytics is off.
+Public client values live in `lib/firebase_options.dart`. The web `apiKey` is not an admin secret. **Never commit a service-account JSON.** Analytics is off. Leave `recaptchaV3SiteKey` empty until App Check exists; leave `androidAppId` / `androidApiKey` empty until the Android app is registered (Play Integrity stays off until then).
 
-Firebase console setup is already done on Spark: Google sign-in, authorized domains `michaelady.github.io` and `localhost`, Firestore (`eur3`, production mode), and `firestore.rules` published (`request.auth.uid == userId` on `users/{userId}/{document=**}`). Do not recreate those. Spark is enough — do not enable Blaze.
+Console steps and `firebase deploy --only firestore:rules`: [`docs/firebase-deploy.md`](docs/firebase-deploy.md). Play Data safety: [`docs/play-data-safety.md`](docs/play-data-safety.md).
 
-On sign-in: if cloud has a snapshot and it is newer (or this device has no ledger yet), cloud is loaded into local storage. If only this device has data, it is uploaded. Sign-out does not wipe the local copy.
+On unlock: if the cloud ciphertext is newer (or this device has no ledger yet), it is decrypted into local storage. If only this device has data, it is encrypted and uploaded. Sign-out does not wipe the local copy and drops the key from memory. A plaintext `snapshot` left by an older build is read once and replaced with ciphertext on the next save.
 
 ## Run locally
 
@@ -58,11 +66,11 @@ Most phones: download [`android-dist/Zentho-arm64.apk`](android-dist/Zentho-arm6
 ./scripts/build-android-apk.sh
 ```
 
-The release APK is signed with the Android debug key so you can sideload it. Google sign-in on Android uses the same Firebase web project (`zentho-db83e`) via Identity Toolkit — it does not need a native Android app id. Unsigned-in use stays on this device.
+The release APK is signed with the Android debug key so you can sideload it. Until `androidAppId` is set, Google and email sign-in on Android use the Firebase web project via Identity Toolkit. Unsigned-in use stays on this device. Play Integrity turns on only after the Android app id is filled in. See [`docs/firebase-deploy.md`](docs/firebase-deploy.md).
 
 ## Google Play (Android App Bundle)
 
-Play uploads must be an **AAB** signed with an upload keystore, not the sideload APKs. Full checklist: [`docs/play-store.md`](docs/play-store.md). Privacy policy placeholder: [`docs/privacy-policy.template.md`](docs/privacy-policy.template.md) (hosted at `/privacy.html` on the live site).
+Play uploads must be an **AAB** signed with an upload keystore, not the sideload APKs. Full checklist: [`docs/play-store.md`](docs/play-store.md). Privacy policy: `web/privacy.html`. Account deletion page: `web/delete-account.html`. Data safety answers: [`docs/play-data-safety.md`](docs/play-data-safety.md).
 
 ```bash
 cp android/key.properties.example android/key.properties

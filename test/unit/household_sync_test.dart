@@ -169,7 +169,7 @@ void main() {
     );
   });
 
-  test('cloud doc is packed snapshot without quote cache or API tokens',
+  test('cloud doc is ciphertext without quote cache or API tokens',
       () async {
     final cloud = MemoryCloudStore();
     final host = await readyRepo(cloud);
@@ -192,20 +192,18 @@ void main() {
 
     expect(cloud.docs, hasLength(1));
     final body = cloud.docs.values.single;
-    expect(body.keys, containsAll(['v', 'inviteKey', 'updatedAt', 'snapshot']));
+    expect(body.keys, containsAll(['v', 'inviteKeyHash', 'updatedAt', 'ciphertext']));
     expect(body['updatedAt'], isA<String>());
-    expect((body['inviteKey'] as String).length, greaterThanOrEqualTo(8));
+    expect(body.containsKey('snapshot'), isFalse);
+    expect(body.containsKey('inviteKey'), isFalse);
     expect(body.containsKey('quotes'), isFalse);
-
-    final snapshot = Map<String, dynamic>.from(body['snapshot'] as Map);
-    expect(snapshot.containsKey('quotes'), isFalse);
-    expect(snapshot.containsKey('finnhubToken'), isFalse);
-    expect(snapshot.containsKey('alphaVantageToken'), isFalse);
-    expect(snapshot.containsKey('twelveDataToken'), isFalse);
+    expect((body['inviteKeyHash'] as String).length, greaterThanOrEqualTo(8));
 
     final encoded = jsonEncode(body);
     expect(encoded.contains('secret-finnhub-token'), isFalse);
     expect(encoded.contains('secret-av-token'), isFalse);
     expect(encoded.contains('secret-td-token'), isFalse);
+    expect(encoded.contains('"Main"'), isFalse);
+    expect(encoded.contains('"accounts"'), isFalse);
   });
 }

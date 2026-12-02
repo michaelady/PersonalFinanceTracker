@@ -26,11 +26,71 @@ class FakeAuthService implements AuthService {
   @override
   Stream<AuthUser?> authStateChanges() => _controller.stream;
 
+  bool emailVerifiedOnSignIn = true;
+
   @override
   Future<AuthUser> signInWithGoogle() async {
     _user = AuthUser(uid: uid, email: email, displayName: displayName);
     _controller.add(_user);
     return _user!;
+  }
+
+  @override
+  Future<AuthUser> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    _user = AuthUser(
+      uid: uid,
+      email: email,
+      displayName: displayName,
+      emailVerified: false,
+      providerIds: const ['password'],
+    );
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<AuthUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    _user = AuthUser(
+      uid: uid,
+      email: email,
+      displayName: displayName,
+      emailVerified: emailVerifiedOnSignIn,
+      providerIds: const ['password'],
+    );
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  Future<AuthUser> reloadUser() async {
+    final current = _user;
+    if (current == null) {
+      throw StateError('Not signed in');
+    }
+    _user = AuthUser(
+      uid: current.uid,
+      email: current.email,
+      displayName: current.displayName,
+      emailVerified: true,
+      providerIds: current.providerIds,
+    );
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    _user = null;
+    _controller.add(null);
   }
 
   @override

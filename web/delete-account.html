@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delete your Zentho account</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem 3rem; line-height: 1.55; color: #1c2b2b; }
+    h1, h2 { color: #0b6e6e; }
+    a { color: #0b6e6e; }
+    ol li { margin: 0.4rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Delete your Zentho account</h1>
+  <p>Zentho is a personal finance tracker. This page is the public way to ask for your account and cloud data to be deleted, including if you no longer have the app installed. See the <a href="./privacy.html">privacy policy</a> for what is stored.</p>
+
+  <h2>Delete it yourself in the app</h2>
+  <ol>
+    <li>Open Zentho and sign in with the same Google account or email.</li>
+    <li>Go to <strong>User</strong> or <strong>Settings</strong>.</li>
+    <li>Choose <strong>Delete account</strong> and confirm.</li>
+  </ol>
+  <p>That deletes the Firestore documents under your user id (<code>users/{uid}</code>, including the encrypted ledger and wrapped keys) and deletes the Firebase Authentication user. It does not wipe the copy already stored on the phone. Use <strong>Clear all data</strong> on that device if you want the local copy gone too. A household invite document is deleted when this device still has the share id.</p>
+  <p>Zentho cannot decrypt a forgotten passphrase. Deleting the account throws away the ciphertext. It does not recover the data.</p>
+
+  <h2>If you cannot sign in</h2>
+  <p>Send a deletion request from the email address on the account, or from the Google account you used. Include the email address you signed up with so the operator can find the Firebase user. Contact:</p>
+  <ul>
+    <li>The developer email on the Google Play listing for Zentho.</li>
+    <li>Or open a request at <a href="https://github.com/michaelady/PersonalFinanceTracker/issues">github.com/michaelady/PersonalFinanceTracker/issues</a>.</li>
+  </ul>
+  <p>The operator will delete the Firebase Authentication user and the Firestore data under that user id. Quote caches and API tokens never leave the device, so they are removed by uninstalling the app or by Clear all data.</p>
+</body>
+</html>

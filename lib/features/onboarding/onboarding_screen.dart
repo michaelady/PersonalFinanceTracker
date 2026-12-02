@@ -7,6 +7,7 @@ import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
 import '../../domain/services/supported_currencies.dart';
 import '../../theme/zentho_colors.dart';
+import '../../widgets/finance_disclaimer.dart';
 import '../../widgets/responsive.dart';
 import '../user/account_cloud_section.dart';
 
@@ -192,6 +193,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     color: ZenthoColors.inkMuted,
                   ),
                 ),
+                const SizedBox(height: 16),
+                const FinanceDisclaimer(),
               ],
             ),
           ),

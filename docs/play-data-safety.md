@@ -30,7 +30,7 @@ Deletion removes the Firebase Auth user and the Firestore documents under `users
 | Financial info | Yes | No | The ledger is the app. Cloud copy is optional (sign-in). | App functionality | Accounts, transactions, budgets, goals, holdings. On device in plaintext. In Firestore only as AES-GCM ciphertext. The passphrase is not uploaded. |
 | Photos | Yes, only if the user scans a bill on Android | Sent to OCR.space to read text. Not stored by Zentho. | Yes | App functionality | Web scan stays in the browser (Tesseract.js). Skip scan and type instead. |
 | App activity / diagnostics | No product analytics | — | — | — | No Firebase Analytics `measurementId`. |
-| Device or other IDs | App Check may process an integrity or reCAPTCHA token | Processed by Google App Check | Tied to using cloud features once enforcement is on | App functionality, Fraud prevention, security, and compliance | Not used for ads. Declare only after App Check is turned on. Until the site key is empty, the app does not call reCAPTCHA. |
+| Device or other IDs | App Check may process an integrity or reCAPTCHA Enterprise token | Processed by Google App Check | Tied to using cloud features once enforcement is on | App functionality, Fraud prevention, security, and compliance | Not used for ads. Web uses Fraud Defense (reCAPTCHA Enterprise). Play Integrity is not registered, and console enforcement is off, so Android does not send an App Check token yet. |
 | Advertising ID | Not used | — | — | — | Declare **no** advertising ID. |
 
 “Shared” in Play’s form means shared with a third party for their own purposes. Firebase and OCR.space are processors for app functionality. Do not mark data as sold. Do not mark it as shared for advertising.

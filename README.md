@@ -37,7 +37,7 @@ Household invite links (`?hh=` + `k=`) are **not** identity and work without sig
 
 ### Client config
 
-Public client values live in `lib/firebase_options.dart`. The web `apiKey` is not an admin secret. **Never commit a service-account JSON.** Analytics is off. Leave `recaptchaV3SiteKey` empty until App Check exists; leave `androidAppId` / `androidApiKey` empty until the Android app is registered (Play Integrity stays off until then).
+Public client values for project `zentho-db83e` live in `lib/firebase_options.dart` (web config, Android app id and API key, and the web App Check site key). The web `apiKey` is not an admin secret. **Never commit a service-account JSON.** Analytics is off. Web App Check uses reCAPTCHA Enterprise (Fraud Defense), not reCAPTCHA v3. Play Integrity is not registered, so Android does not require an App Check token. Console enforcement stays off.
 
 Console steps and `firebase deploy --only firestore:rules`: [`docs/firebase-deploy.md`](docs/firebase-deploy.md). Play Data safety: [`docs/play-data-safety.md`](docs/play-data-safety.md).
 
@@ -66,7 +66,7 @@ Most phones: download [`android-dist/Zentho-arm64.apk`](android-dist/Zentho-arm6
 ./scripts/build-android-apk.sh
 ```
 
-The release APK is signed with the Android debug key so you can sideload it. Until `androidAppId` is set, Google and email sign-in on Android use the Firebase web project via Identity Toolkit. Unsigned-in use stays on this device. Play Integrity turns on only after the Android app id is filled in. See [`docs/firebase-deploy.md`](docs/firebase-deploy.md).
+The release APK is signed with the Android debug key so you can sideload it. With `androidAppId` set, a device build can initialize the native Android Firebase app. Play Integrity stays off until it is registered (`playIntegrityRegistered`). Unsigned-in use stays on this device. See [`docs/firebase-deploy.md`](docs/firebase-deploy.md).
 
 ## Google Play (Android App Bundle)
 

@@ -55,7 +55,8 @@ Future<void> main() async {
       } else {
         // Native Firebase Auth rejects the web appId with INVALID_APP_ID.
         // Identity Toolkit + Firestore REST talk to the same project and rules.
-        // Play Integrity stays off until androidAppId / androidApiKey are set.
+        // Play Integrity is not registered. App Check stays off on this path
+        // so a missing token does not block Identity Toolkit or Firestore.
         final toolkit = IdentityToolkitClient(
           appCheckTokenProvider: ZenthoAppCheck.token,
         );

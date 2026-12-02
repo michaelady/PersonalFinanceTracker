@@ -200,9 +200,13 @@ class IdentityToolkitClient {
 
   Future<Map<String, String>> _headers() async {
     final headers = <String, String>{'Content-Type': 'application/json'};
-    final appCheck = await appCheckTokenProvider?.call();
-    if (appCheck != null && appCheck.isNotEmpty) {
-      headers['X-Firebase-AppCheck'] = appCheck;
+    try {
+      final appCheck = await appCheckTokenProvider?.call();
+      if (appCheck != null && appCheck.isNotEmpty) {
+        headers['X-Firebase-AppCheck'] = appCheck;
+      }
+    } catch (_) {
+      // Enforcement is off. Sign-in continues without an App Check token.
     }
     return headers;
   }

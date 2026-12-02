@@ -15,12 +15,11 @@ The project already has public client values for `zentho-db83e` in that file. Re
    - Under **Settings → Authorized domains**, include `michaelady.github.io` and `localhost`.
 3. **Build → Firestore Database** → create the database in production mode (region already `eur3` on the current project; do not recreate it).
 4. **Build → App Check**
-   - Register the **web** app → reCAPTCHA v3 → copy the **site key** into `DefaultFirebaseOptions.recaptchaV3SiteKey`.
-   - Register an **Android** app with package `com.zentho.zentho` if you will ship on Play.
-   - Add the SHA-256 of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity).
-   - Copy the Android `mobilesdk_app_id` into `androidAppId` and the Android client API key into `androidApiKey`. Until both are set, Android keeps using the web client through Identity Toolkit and **Play Integrity is not activated**.
-   - For debug builds, App Check uses the debug provider. Run the app once, copy the debug token from logcat or the browser console, and add it under App Check → Manage debug tokens.
-   - Leave **enforcement off** until a release build gets a token successfully. Then enforce App Check for Firestore and Authentication.
+   - **Zentho Web** is registered with **Fraud Defense (formerly reCAPTCHA Enterprise)**. The plain reCAPTCHA v3 provider is deprecated and its secret field is disabled, so the app must not use it. The Enterprise site key is `DefaultFirebaseOptions.recaptchaV3SiteKey`. The web client activates `ReCaptchaEnterpriseProvider` with that key.
+   - The **Android** app `com.zentho.zentho` is registered. Its app id is `androidAppId` and its client API key is `androidApiKey`.
+   - **Play Integrity is not registered** for that Android app. `playIntegrityRegistered` stays `false`, so release builds do not activate Play Integrity. If no App Check token is available, sign-in and Firestore continue. Do not flip the flag until Play Integrity is registered and a release build can mint a token.
+   - Add the SHA-256 of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity) before relying on native Google sign-in or Play Integrity.
+   - **Leave enforcement off** for Firestore and Authentication. Turn it on only after a release build gets a web Enterprise token (and, later, a Play Integrity token) without errors.
 
 ## 2. Publish the rules
 

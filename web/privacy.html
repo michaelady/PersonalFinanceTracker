@@ -45,7 +45,7 @@
   <p>If you turn on household sharing, Zentho writes a ciphertext copy of the shared ledger to <code>households/{id}</code>. The invite key in the link is what decrypts it. That key is not stored in the document. Anyone with the link can read that shared ledger. Quote API tokens and the quote cache are not included.</p>
 
   <h2>App Check</h2>
-  <p>When the publisher turns it on, the web app uses reCAPTCHA v3 and the Android app uses Play Integrity. Those checks tell Firebase that the request comes from Zentho. They are for abuse prevention, not advertising. reCAPTCHA is a Google service and is subject to <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p>
+  <p>When App Check is on, the web app uses Google Fraud Defense (reCAPTCHA Enterprise). Play Integrity on Android is not in use yet. Those checks tell Firebase that the request comes from Zentho. They are for abuse prevention, not advertising. Enforcement is off, so a missing token does not block the app. reCAPTCHA Enterprise is a Google service and is subject to <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p>
 
   <h2>Other network calls</h2>
   <ul>

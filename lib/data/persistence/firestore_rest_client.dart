@@ -95,9 +95,14 @@ class FirestoreRestClient {
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
-    final appCheck = await appCheckTokenProvider?.call();
-    if (appCheck != null && appCheck.isNotEmpty) {
-      headers['X-Firebase-AppCheck'] = appCheck;
+    try {
+      final appCheck = await appCheckTokenProvider?.call();
+      if (appCheck != null && appCheck.isNotEmpty) {
+        headers['X-Firebase-AppCheck'] = appCheck;
+      }
+    } catch (e) {
+      // Enforcement is off and Play Integrity is not registered. A missing
+      // token must not fail the Firestore call.
     }
     final encoded = body == null ? null : jsonEncode(body);
     switch (method) {

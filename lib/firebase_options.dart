@@ -10,8 +10,10 @@
 // The web apiKey is not an admin secret; it ships inside the app.
 // Analytics stays off (no measurementId).
 //
-// Leave [recaptchaV3SiteKey] empty until App Check is created.
-// Leave the Android fields empty until an Android app is registered.
+// Web App Check uses Fraud Defense (reCAPTCHA Enterprise), not reCAPTCHA v3.
+// The site key still lives in [recaptchaV3SiteKey]. Play Integrity is not
+// registered yet: [playIntegrityRegistered] stays false so Android does not
+// ask for an App Check token. Enforcement in the console stays off.
 // Setup steps: docs/firebase-deploy.md
 // ============================================================
 
@@ -24,17 +26,26 @@ abstract final class DefaultFirebaseOptions {
   static bool get isConfigured =>
       _filled(web.apiKey) && _filled(web.appId) && _filled(web.projectId);
 
-  /// reCAPTCHA v3 site key from Firebase App Check. Empty disables App Check
-  /// so the app still runs before the key exists.
-  static const String recaptchaV3SiteKey = '';
+  /// Site key for App Check Fraud Defense (reCAPTCHA Enterprise) on the web
+  /// app. The plain reCAPTCHA v3 provider is deprecated and is not used.
+  /// Empty disables web App Check so the app still runs before the key exists.
+  static const String recaptchaV3SiteKey =
+      '6Lfa6T0uAAAAAAv0fBbRGXjCGuYTITWwOp0fVs1B';
 
-  /// Android app id (`1:…:android:…`). Empty keeps the Identity Toolkit path
-  /// and does not turn on Play Integrity.
-  static const String androidAppId = '';
+  /// Android app id (`1:…:android:…`) for package `com.zentho.zentho`.
+  /// Empty keeps the Identity Toolkit path.
+  static const String androidAppId =
+      '1:1086631824200:android:db83e83a1a4a330153c17d';
 
-  /// Android API key from the Android app's `google-services` client config.
-  /// Public client key, same rule as [web.apiKey]. Leave empty until registered.
-  static const String androidApiKey = '';
+  /// Android API key from the Android app's client config.
+  /// Public client key, same rule as [web.apiKey].
+  static const String androidApiKey = 'AIzaSyCbXPyWAnBmTlX_ky3hH8S_dlnuqCTTYDU';
+
+  /// Play Integrity is not registered for this Android app yet.
+  /// While false, release builds do not activate Play Integrity and a missing
+  /// App Check token does not block sign-in or Firestore. Console enforcement
+  /// stays off either way.
+  static const bool playIntegrityRegistered = false;
 
   static bool get isAndroidConfigured =>
       isConfigured && _filled(androidAppId) && _filled(androidApiKey);

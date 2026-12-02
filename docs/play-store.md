@@ -123,13 +123,13 @@ Photo/video library permissions are stripped so Play’s Photo and Video policy 
 
 ## 5. Firebase / Google sign-in / App Check (Android)
 
-Package `com.zentho.zentho` talks to the Firebase project in `lib/firebase_options.dart`. Until `androidAppId` and `androidApiKey` are filled in, Android keeps using the **web** client (in-app browser OAuth plus Identity Toolkit) and does **not** call Play Integrity.
+Package `com.zentho.zentho` talks to the Firebase project in `lib/firebase_options.dart`. The Android app id and API key are filled in, so a device build can initialize the native Android Firebase app. **Play Integrity is not registered.** `playIntegrityRegistered` is false, so a release build does not activate it and a missing App Check token does not block the app. Web App Check uses reCAPTCHA Enterprise. Console enforcement stays off.
 
 For Play:
 
-1. Follow [`docs/firebase-deploy.md`](firebase-deploy.md): Google and email/password auth, Firestore rules, reCAPTCHA v3 site key, Android app registration.
+1. Follow [`docs/firebase-deploy.md`](firebase-deploy.md): Google and email/password auth, Firestore rules, web App Check with reCAPTCHA Enterprise, Android app registration.
 2. Add **SHA-1 and SHA-256** of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity).
-3. Put the Android app id and API key into `lib/firebase_options.dart`. A release build then initializes App Check with **Play Integrity**. Debug builds use the App Check debug provider; register that token before you enforce App Check.
+3. Register Play Integrity in App Check, confirm a release build can mint a token, then set `playIntegrityRegistered` to true. Leave enforcement off until that token succeeds.
 4. Do not commit a service-account JSON. A `google-services.json` is unnecessary while the Dart config holds the public client fields.
 
 ## 6. Upload and test tracks
@@ -170,6 +170,6 @@ base64 -i "$HOME/zentho-upload-keystore.jks" | tr -d '\n'
 - [ ] Play developer account / contact email / physical address if Play asks
 - [ ] 512×512 icon, 1024×500 feature graphic, phone screenshots
 - [ ] Data safety + content rating + target audience in Console
-- [ ] Firebase SHA-1 / SHA-256, reCAPTCHA v3 site key, Android app id, then App Check enforcement
+- [ ] Firebase SHA-1 / SHA-256 for the Play signing keys, then register Play Integrity and only then set `playIntegrityRegistered`. Leave App Check enforcement off until tokens succeed
 - [ ] `firebase deploy --only firestore:rules` after this ciphertext build is what users run
 - [ ] First AAB on Internal testing, then production

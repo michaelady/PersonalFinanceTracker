@@ -1,6 +1,6 @@
 # Play Data safety cheat-sheet — Zentho
 
-Use this while filling **Play Console → App content → Data safety**. It matches the app in this repo as of the encrypted-account change. It is not legal advice. If a dependency or a backend changes, answer the form again.
+Use this while filling **Play Console → App content → Data safety**. It matches the app on this branch (optional Firebase Auth, Firestore ciphertext, App Check, Android bill OCR). The question-by-question form, financial-features declaration, and IARC answers are in [`play-listing/play-console.md`](play-listing/play-console.md). Store text is in [`play-listing/listing.md`](play-listing/listing.md). This is not legal advice. If a dependency or a backend changes, answer the form again.
 
 Privacy policy URL:
 

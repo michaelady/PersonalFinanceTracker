@@ -72,31 +72,15 @@ Play App Signing: in Play Console enable it (required for new apps). Play holds 
 3. Accept declarations (US export, content guidelines, etc.).
 4. Dashboard → complete **App content** and **Store presence** until the first-release checklist is green.
 
-### Store listing (draft copy — edit to taste)
+### Store listing and graphics
 
-- **Short description** (80 chars max): `Household budgets, multi-currency, and investment foresight.`
-- **Full description**: Zentho is a personal finance tracker for households. It does not hold or move money and it is not financial advice. Keep shared and private ledgers, convert currencies, set budgets and goals, import CSV, and follow stock/ETF holdings. Works offline on this device. Optional Google or email sign-in syncs an encrypted copy; a forgotten passphrase cannot be recovered.
-- **App category**: typically **Finance**.
-- **Contact email**: required. Website: `https://michaelady.github.io/PersonalFinanceTracker/`
-- **Privacy policy URL** (required): `https://michaelady.github.io/zentho-site/privacy.html`. Override the in-app link with `--dart-define=PRIVACY_POLICY_URL=...` if you move it.
-- **Account deletion URL** (required for apps that offer accounts): `https://michaelady.github.io/zentho-site/delete-account.html`. The same action exists in the app under Account → Delete account.
-- **Disclaimer URL**: `https://michaelady.github.io/zentho-site/disclaimer.html`. Data safety answers: [`docs/play-data-safety.md`](play-data-safety.md).
+Copy, console answers, and the prepared PNG files are in [`docs/play-listing/`](play-listing/listing.md). Do not reuse the older short description from this file. Contact email, privacy policy, and the deletion URL are in that listing. Data safety answers: [`docs/play-data-safety.md`](play-data-safety.md) and [`docs/play-listing/play-console.md`](play-listing/play-console.md).
 
-### Graphics
-
-| Asset | Size | Notes |
-| --- | --- | --- |
-| High-res icon | **512 × 512** PNG, 32-bit, no alpha | Can start from `assets/branding/zentho_app_icon.png` |
-| Feature graphic | **1024 × 500** PNG/JPG | Required. Teal/mint brand (`#0B6E6E`, `#E8F5F2`) |
-| Phone screenshots | **2–8** images, JPEG/PNG, **16:9 or 9:16**, each side **320–3840 px** | Capture Home, accounts, budget, investments, settings |
-| 7-inch / 10-inch tablet | optional; same aspect rules | Capture the desktop/rail layout on a wide window if you list tablets |
-| Promo video | optional YouTube URL | |
-
-Do not include Play badges or other stores’ marks on screenshots.
+Disclaimer URL: `https://michaelady.github.io/zentho-site/disclaimer.html`.
 
 ### Content rating
 
-Complete the IARC questionnaire. Zentho is a finance utility with no user-generated public social feed, no ads in-app as of this checklist. Answer truthfully if that changes.
+Complete the IARC questionnaire using [`docs/play-listing/play-console.md`](play-listing/play-console.md). Zentho is a finance utility with no ads. Household sharing is an invite link, not a public feed. Answer truthfully if that changes.
 
 ### Target audience
 

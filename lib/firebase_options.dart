@@ -99,9 +99,10 @@ abstract final class DefaultFirebaseOptions {
     storageBucket: 'zentho-db83e.firebasestorage.app',
   );
 
-  /// Web OAuth client auto-created with Google sign-in. Used as
-  /// `serverClientId` on Android and as the browser OAuth client when the
-  /// native Google Sign-In plugin cannot run (no Android Firebase app / SHA-1).
+  /// Web OAuth client (Google Cloud client type "Web"). Android Google
+  /// sign-in uses this id in the in-app browser. There is no
+  /// google-services.json, so the native plugin cannot discover it.
+  /// Must match a Web client whose redirect URI is [authHandlerUrl].
   static const String googleWebClientId =
       '1086631824200-a62ucca9e472i6okfd1d7dol59r96v9c.apps.googleusercontent.com';
 

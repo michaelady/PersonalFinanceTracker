@@ -1,3 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
 /// Signed-in Firebase user. Household invite links are not identity.
 class AuthUser {
   const AuthUser({
@@ -75,6 +79,22 @@ class SignInException implements Exception {
 
 String signInErrorMessage(Object error) {
   if (error is SignInException) return error.message;
+  if (error is FirebaseAuthException) {
+    final detail = error.message?.trim();
+    if (detail == null || detail.isEmpty) return error.code;
+    return '${error.code}: $detail';
+  }
+  if (error is GoogleSignInException) {
+    final detail = error.description?.trim();
+    final code = error.code.name;
+    if (detail == null || detail.isEmpty) return 'GoogleSignIn:$code';
+    return 'GoogleSignIn:$code: $detail';
+  }
+  if (error is PlatformException) {
+    final detail = error.message?.trim();
+    if (detail == null || detail.isEmpty) return error.code;
+    return '${error.code}: $detail';
+  }
   final raw = error.toString();
   for (final prefix in const ['Bad state: ', 'Exception: ']) {
     if (raw.startsWith(prefix)) return raw.substring(prefix.length);

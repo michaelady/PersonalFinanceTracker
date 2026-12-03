@@ -44,7 +44,16 @@ Future<void> main() async {
               : DefaultFirebaseOptions.android,
         );
         await ZenthoAppCheck.activate();
-        auth = FirebaseAuthService();
+        auth = FirebaseAuthService(
+          androidGoogleIdToken: defaultTargetPlatform == TargetPlatform.android
+              ? AppGoogleIdTokenSource(
+                  navigatorKey: zenthoNavigatorKey,
+                  toolkit: IdentityToolkitClient(
+                    appCheckTokenProvider: ZenthoAppCheck.token,
+                  ),
+                )
+              : null,
+        );
         final UserDocumentStore documents = FirestoreSdkDocumentStore();
         ledgerVault = LedgerVault(documents: documents);
         userCloud = EncryptingUserCloudStore(

@@ -3,7 +3,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../firebase_options.dart';
 import 'auth_service.dart';
+import 'rest_google_auth_service.dart';
 
 String firebaseAuthErrorMessage(FirebaseAuthException error) {
   switch (error.code) {
@@ -29,17 +31,25 @@ String firebaseAuthErrorMessage(FirebaseAuthException error) {
 /// Google sign-in via Firebase Auth.
 ///
 /// Web (GitHub Pages) uses [FirebaseAuth.signInWithPopup]. Android uses the
-/// `google_sign_in` plugin, then falls back to [FirebaseAuth.signInWithProvider]
-/// so Windows still compiles without a native Google Sign-In plugin.
+/// web OAuth client in an in-app browser ([androidGoogleIdToken]), the same
+/// path as 1.0.4. There is no `google-services.json`, so the native
+/// Credential Manager plugin is not used on Android: it requires that web
+/// client id as `serverClientId` and an Android OAuth client for the signing
+/// certificate. Windows still uses the plugin, with that web client id.
 class FirebaseAuthService implements AuthService {
   FirebaseAuthService({
     FirebaseAuth? auth,
     GoogleSignIn? googleSignIn,
+    this.androidGoogleIdToken,
   })  : _auth = auth ?? FirebaseAuth.instance,
         _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
 
   final FirebaseAuth _auth;
   final GoogleSignIn _googleSignIn;
+
+  /// Android Google ID token from the web OAuth client. When set, Android
+  /// does not call the native Google Sign-In plugin.
+  final GoogleIdTokenSource? androidGoogleIdToken;
   var _googleInitialized = false;
 
   @override
@@ -66,10 +76,19 @@ class FirebaseAuthService implements AuthService {
       ..setCustomParameters({'prompt': 'select_account'});
 
     final UserCredential cred;
-    if (kIsWeb) {
-      cred = await _auth.signInWithPopup(provider);
-    } else {
-      cred = await _signInNative(provider);
+    try {
+      if (kIsWeb) {
+        cred = await _auth.signInWithPopup(provider);
+      } else if (defaultTargetPlatform == TargetPlatform.android &&
+          androidGoogleIdToken != null) {
+        cred = await _signInWithGoogleIdToken(await androidGoogleIdToken!.getIdToken());
+      } else {
+        cred = await _signInNative(provider);
+      }
+    } on SignInException {
+      rethrow;
+    } catch (e) {
+      throw SignInException(signInErrorMessage(e));
     }
 
     final user = cred.user;
@@ -163,7 +182,9 @@ class FirebaseAuthService implements AuthService {
   Future<UserCredential> _signInNative(GoogleAuthProvider provider) async {
     try {
       if (!_googleInitialized) {
-        await _googleSignIn.initialize();
+        await _googleSignIn.initialize(
+          serverClientId: DefaultFirebaseOptions.googleWebClientId,
+        );
         _googleInitialized = true;
       }
       final account = await _googleSignIn.authenticate(
@@ -176,12 +197,32 @@ class FirebaseAuthService implements AuthService {
       return await _auth.signInWithCredential(
         GoogleAuthProvider.credential(idToken: idToken),
       );
-    } catch (_) {
+    } on SignInException {
+      rethrow;
+    } catch (e) {
       if (defaultTargetPlatform == TargetPlatform.android) {
-        rethrow;
+        throw SignInException(signInErrorMessage(e));
       }
       // Windows (and any host without the plugin) uses Firebase's provider flow.
-      return await _auth.signInWithProvider(provider);
+      try {
+        return await _auth.signInWithProvider(provider);
+      } catch (fallback) {
+        throw SignInException(
+          '${signInErrorMessage(e)} (fallback: ${signInErrorMessage(fallback)})',
+        );
+      }
+    }
+  }
+
+  Future<UserCredential> _signInWithGoogleIdToken(String idToken) async {
+    try {
+      return await _auth.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: idToken),
+      );
+    } on FirebaseAuthException catch (e) {
+      throw SignInException(
+        'Google sign-in failed (${e.code}): ${e.message ?? firebaseAuthErrorMessage(e)}',
+      );
     }
   }
 

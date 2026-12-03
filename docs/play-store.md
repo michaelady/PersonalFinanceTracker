@@ -13,7 +13,7 @@ Live web (hosts the privacy policy and the account-deletion page): https://micha
 | App name (listing + launcher) | Zentho |
 | Dart package (`pubspec.yaml` `name`) | `zentho` |
 | Android `applicationId` / `namespace` | `com.zentho.zentho` |
-| Version | `pubspec.yaml` `version: 1.0.5+13` → Play `versionName` **1.0.5**, `versionCode` **13** |
+| Version | `pubspec.yaml` `version: 1.0.5+13`. People see **1.0.5** only (About, and APK asset `zentho-1.0.5.apk`). Play `versionCode` **13** stays internal and is not shown. |
 
 Play treats `applicationId` as the app’s identity. Changing it later creates a different app.
 
@@ -172,7 +172,7 @@ base64 -w0 "$HOME/zentho-upload.p12"
 ## Adrian still needs to fill in
 
 - [ ] Register upload-key SHA-256 `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2` in Firebase and Play app signing. Do not commit the keystore.
-- [ ] Confirm Play package id stays `com.zentho.zentho` (version for this branch: `1.0.5+13`)
+- [ ] Confirm Play package id stays `com.zentho.zentho` (shown version **1.0.5**; internal versionCode 13)
 - [ ] Confirm `web/privacy.html` and `web/delete-account.html` are deployed, and paste both URLs into Play
 - [ ] Play developer account / contact email / physical address if Play asks
 - [ ] 512×512 icon, 1024×500 feature graphic, phone screenshots

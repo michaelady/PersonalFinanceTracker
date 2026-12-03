@@ -11,6 +11,7 @@ import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
 import '../../domain/services/csv_data_exchange.dart';
 import '../../legal/zentho_legal.dart';
+import '../../legal/zentho_version.dart';
 import '../../theme/zentho_colors.dart';
 import '../../widgets/finance_disclaimer.dart';
 import '../../widgets/responsive.dart';
@@ -256,6 +257,12 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 24),
               Text('About', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Version'),
+                subtitle: Text(ZenthoVersion.display),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.privacy_tip_outlined),

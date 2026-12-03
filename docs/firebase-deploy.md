@@ -23,6 +23,7 @@ The project already has public client values for `zentho-db83e` in that file. Re
      - **Play app-signing key** SHA-256, after Play App Signing is enabled (Play holds that key; it is not the upload key above).
    - The upload keystore and its passwords live only in GitHub Actions secrets (`ZENTHO_KEYSTORE_BASE64`, `ZENTHO_KEYSTORE_PASSWORD`, `ZENTHO_KEY_PASSWORD`, `ZENTHO_KEY_ALIAS`). CI decodes the keystore under the runner temp directory. Do not commit the `.p12` or `android/key.properties`.
    - **Leave enforcement off** for Firestore and Authentication. Turn it on only after a release build gets a web Enterprise token (and, later, a Play Integrity token) without errors.
+5. **Google sign-in on Android** uses the **Web** OAuth client, not an Android client id from `google-services.json` (that file is not in the repo). The id is `DefaultFirebaseOptions.googleWebClientId` (`1086631824200-a62ucca9e472i6okfd1d7dol59r96v9c.apps.googleusercontent.com`). In Google Cloud → APIs & Services → Credentials, that client must still exist, type **Web application**, and its authorized redirect URIs must include `https://zentho-db83e.firebaseapp.com/__/auth/handler`. The upload-key SHA-1/SHA-256 already on the Firebase Android app are for a native Credential Manager client. The sideload flow does not require them. Leave them registered. No App Check change is required for this sign-in.
 
 ## 2. Publish the rules
 

@@ -99,12 +99,20 @@ abstract final class DefaultFirebaseOptions {
     storageBucket: 'zentho-db83e.firebasestorage.app',
   );
 
-  /// Web OAuth client (Google Cloud client type "Web"). Android Google
-  /// sign-in uses this id in the in-app browser. There is no
-  /// google-services.json, so the native plugin cannot discover it.
-  /// Must match a Web client whose redirect URI is [authHandlerUrl].
-  static const String googleWebClientId =
+  /// OAuth Web client (`client_type` 3). Pass this as `serverClientId` to
+  /// GoogleSignIn on Android. Do not pass [googleAndroidClientId] there.
+  /// There is no google-services.json, so the plugin cannot discover it.
+  static const String googleServerClientId =
       '1086631824200-a62ucca9e472i6okfd1d7dol59r96v9c.apps.googleusercontent.com';
+
+  /// Same Web client. Kept so older call sites keep compiling.
+  static const String googleWebClientId = googleServerClientId;
+
+  /// Android OAuth client (`client_type` 1) for `com.zentho.zentho` and the
+  /// upload-key SHA-1. Created by Firebase when the fingerprints were added.
+  /// Not used as `serverClientId`.
+  static const String googleAndroidClientId =
+      '1086631824200-ofcllmtsta2khgskt1fgne4mc0m46r2n.apps.googleusercontent.com';
 
   static const String authHandlerUrl =
       'https://zentho-db83e.firebaseapp.com/__/auth/handler';

@@ -31,7 +31,7 @@ Signing in (first-run, Settings, or User):
 - You then create a **sync passphrase**. Zentho derives a key with PBKDF2-HMAC-SHA256 (600,000 iterations, random salt) and encrypts accounts, transactions, and holdings with AES-GCM before upload. Firestore stores ciphertext at `users/{uid}/data/snapshot` and wrapped keys at `users/{uid}/vault/keys`. The passphrase is not saved and **cannot be recovered** if you forget it.
 - The app shows a **recovery key** you can copy. Keep it outside Zentho. It is the other way to decrypt the cloud copy.
 - Quote API tokens and the quote cache stay on the device only.
-- **Delete account** removes the Firestore documents and the Firebase Auth user. The on-device copy remains until you clear all data. The public deletion page is `web/delete-account.html`.
+- **Delete account** removes the Firestore documents and the Firebase Auth user. The on-device copy remains until you clear all data. The public deletion page is https://michaelady.github.io/zentho-site/delete-account.html.
 
 Household invite links (`?hh=` + `k=`) are **not** identity and work without signing in. The shared document is ciphertext sealed with the invite key. The key is not stored in Firestore.
 
@@ -70,7 +70,7 @@ The release APK is signed with the Android debug key so you can sideload it. Wit
 
 ## Google Play (Android App Bundle)
 
-Play uploads must be an **AAB** signed with an upload keystore, not the sideload APKs. Full checklist: [`docs/play-store.md`](docs/play-store.md). Privacy policy: `web/privacy.html`. Account deletion page: `web/delete-account.html`. Data safety answers: [`docs/play-data-safety.md`](docs/play-data-safety.md).
+Play uploads must be an **AAB** signed with an upload keystore, not the sideload APKs. Full checklist: [`docs/play-store.md`](docs/play-store.md). Privacy policy: https://michaelady.github.io/zentho-site/privacy.html. Account deletion: https://michaelady.github.io/zentho-site/delete-account.html. Disclaimer: https://michaelady.github.io/zentho-site/disclaimer.html. Data safety answers: [`docs/play-data-safety.md`](docs/play-data-safety.md).
 
 ```bash
 cp android/key.properties.example android/key.properties

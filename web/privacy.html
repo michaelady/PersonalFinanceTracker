@@ -2,70 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0; url=https://michaelady.github.io/zentho-site/privacy.html">
+  <link rel="canonical" href="https://michaelady.github.io/zentho-site/privacy.html">
   <title>Zentho privacy policy</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem 3rem; line-height: 1.55; color: #1c2b2b; }
-    h1, h2 { color: #0b6e6e; }
-    a { color: #0b6e6e; }
-    code { font-size: 0.95em; }
-  </style>
 </head>
 <body>
-  <h1>Zentho privacy policy</h1>
-  <p>Effective date: 2 December 2026.</p>
-  <p>Zentho is a personal finance tracker published from the project <a href="https://github.com/michaelady/PersonalFinanceTracker">michaelady/PersonalFinanceTracker</a>. This page describes what the app actually collects and how it is protected. It is not financial, investment, or tax advice. Zentho does not hold, send, or receive money.</p>
-
-  <h2>Who this is for</h2>
-  <p>Zentho is for adults tracking their own household money. It is not directed at children under 18, and we do not knowingly collect data from children.</p>
-
-  <h2>If you do not sign in</h2>
-  <p>You can use Zentho entirely on one device. Nothing in the ledger is uploaded. The app stores, in local app storage on that device:</p>
-  <ul>
-    <li>Household profiles, accounts, transactions, budgets, goals, and settings.</li>
-    <li>Investment holdings and share transactions, including ticker symbols and quantities you enter.</li>
-    <li>A cache of market quotes (ticker prices) and the time they were fetched.</li>
-    <li>Optional quote API tokens you paste in Settings (Finnhub, Alpha Vantage, Twelve Data). Those tokens stay on the device.</li>
-    <li>Exchange rates used to convert currencies.</li>
-  </ul>
-  <p>Android Auto Backup of this app data is turned off. Clearing all data in the app, or uninstalling it, removes the on-device copy.</p>
-
-  <h2>If you sign in</h2>
-  <p>Sign-in is optional. You can use Google or an email and password.</p>
-  <ul>
-    <li><strong>Google.</strong> Firebase Authentication receives the Google account email, display name, and a Google user id so the app can recognise you. Google verifies that email.</li>
-    <li><strong>Email and password.</strong> Firebase Authentication stores the email and a password hash. Zentho sends a verification email and does not upload the ledger until the address is verified. The password is not written to Firestore.</li>
-    <li><strong>What is uploaded.</strong> After you create a passphrase, the app encrypts the ledger (accounts, transactions, holdings and tickers you entered, budgets, goals, profiles, and settings) on the device and stores only the ciphertext at <code>users/{uid}/data/snapshot</code> in Cloud Firestore. A separate document at <code>users/{uid}/vault/keys</code> stores the salt, iteration count, and wrapped keys. The passphrase itself is never uploaded and is not saved in app storage.</li>
-    <li><strong>What the server can read.</strong> Firestore and Firebase staff can see ciphertext, random salts, initialization vectors, the key-derivation name, the iteration count, and a timestamp. They cannot read account names, amounts, tickers, or transactions without the passphrase or the recovery key, which stay with you.</li>
-    <li><strong>Passphrase.</strong> The key is derived with PBKDF2-HMAC-SHA256 (600,000 iterations) and a random salt, then used for AES-GCM. If you forget the passphrase and you also lose the recovery key, Zentho cannot reset either one and cannot decrypt the cloud copy. The recovery key is shown in the app so you can copy it and store it somewhere else.</li>
-    <li><strong>Sign-out</strong> leaves the on-device copy in place and drops the key from memory. The cloud ciphertext remains until you delete the account.</li>
-  </ul>
-
-  <h2>Household invite links</h2>
-  <p>If you turn on household sharing, Zentho writes a ciphertext copy of the shared ledger to <code>households/{id}</code>. The invite key in the link is what decrypts it. That key is not stored in the document. Anyone with the link can read that shared ledger. Quote API tokens and the quote cache are not included.</p>
-
-  <h2>App Check</h2>
-  <p>When App Check is on, the web app uses Google Fraud Defense (reCAPTCHA Enterprise). Play Integrity on Android is not in use yet. Those checks tell Firebase that the request comes from Zentho. They are for abuse prevention, not advertising. Enforcement is off, so a missing token does not block the app. reCAPTCHA Enterprise is a Google service and is subject to <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p>
-
-  <h2>Other network calls</h2>
-  <ul>
-    <li>Exchange rates from Frankfurter, with an HTTPS fallback (open.er-api).</li>
-    <li>Market quotes from Yahoo Finance. On the web, optional keys you supply may also call Finnhub, Alpha Vantage, or Twelve Data. The keys stay on the device.</li>
-    <li>Bill scan on the web runs text recognition in the browser. On Android, the photo is sent to OCR.space to read the text. The image is not stored in Firestore. You can skip scan and type the bill instead.</li>
-  </ul>
-  <p>Traffic uses HTTPS. The app does not enable cleartext HTTP.</p>
-
-  <h2>What we do not do</h2>
-  <p>Zentho does not sell personal or financial data. It does not show ads. It does not use the Android advertising ID. It does not move money and it is not a bank, broker, or adviser. Market prices can be delayed and can be wrong.</p>
-
-  <h2>Deletion</h2>
-  <p>In the app, while signed in: Account → <strong>Delete account</strong>. That deletes the Firestore documents under your user id and deletes the Firebase Authentication user. The on-device copy remains until you use Clear all data.</p>
-  <p>If you cannot open the app, use the deletion page: <a href="https://michaelady.github.io/PersonalFinanceTracker/delete-account.html">delete-account.html</a>. You can also open an issue on the GitHub project named above. The publisher of the Google Play listing is the operator for those requests.</p>
-
-  <h2>Retention</h2>
-  <p>On-device data stays until you clear it or uninstall. Cloud data stays until you delete the account or the operator deletes the Firebase project. Verification emails are sent by Firebase and follow Google’s retention for that service.</p>
-
-  <h2>Contact</h2>
-  <p>Questions and deletion requests: the contact email on the Google Play listing for Zentho, or <a href="https://github.com/michaelady/PersonalFinanceTracker/issues">GitHub issues</a> for this project.</p>
+  <p>The privacy policy moved to <a href="https://michaelady.github.io/zentho-site/privacy.html">michaelady.github.io/zentho-site/privacy.html</a>.</p>
 </body>
 </html>

@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../firebase_options.dart';
+import 'app_google_id_token_source.dart';
 import 'auth_service.dart';
-import 'rest_google_auth_service.dart';
 
 String firebaseAuthErrorMessage(FirebaseAuthException error) {
   switch (error.code) {
@@ -30,12 +30,11 @@ String firebaseAuthErrorMessage(FirebaseAuthException error) {
 
 /// Google sign-in via Firebase Auth.
 ///
-/// Web (GitHub Pages) uses [FirebaseAuth.signInWithPopup]. Android uses the
-/// web OAuth client in an in-app browser ([androidGoogleIdToken]), the same
-/// path as 1.0.4. There is no `google-services.json`, so the native
-/// Credential Manager plugin is not used on Android: it requires that web
-/// client id as `serverClientId` and an Android OAuth client for the signing
-/// certificate. Windows still uses the plugin, with that web client id.
+/// Web (GitHub Pages) uses [FirebaseAuth.signInWithPopup], which uses the
+/// Firebase web app's Google provider (the same Web client id). Android
+/// calls [GoogleSignIn.initialize] with [DefaultFirebaseOptions.googleServerClientId]
+/// as `serverClientId`, then exchanges the Google ID token with Firebase Auth.
+/// [androidGoogleIdToken] is only a browser fallback if the plugin fails.
 class FirebaseAuthService implements AuthService {
   FirebaseAuthService({
     FirebaseAuth? auth,
@@ -49,7 +48,7 @@ class FirebaseAuthService implements AuthService {
 
   /// Android Google ID token from the web OAuth client. When set, Android
   /// does not call the native Google Sign-In plugin.
-  final GoogleIdTokenSource? androidGoogleIdToken;
+  final AppGoogleIdTokenSource? androidGoogleIdToken;
   var _googleInitialized = false;
 
   @override
@@ -79,9 +78,6 @@ class FirebaseAuthService implements AuthService {
     try {
       if (kIsWeb) {
         cred = await _auth.signInWithPopup(provider);
-      } else if (defaultTargetPlatform == TargetPlatform.android &&
-          androidGoogleIdToken != null) {
-        cred = await _signInWithGoogleIdToken(await androidGoogleIdToken!.getIdToken());
       } else {
         cred = await _signInNative(provider);
       }
@@ -183,7 +179,8 @@ class FirebaseAuthService implements AuthService {
     try {
       if (!_googleInitialized) {
         await _googleSignIn.initialize(
-          serverClientId: DefaultFirebaseOptions.googleWebClientId,
+          clientId: kIsWeb ? DefaultFirebaseOptions.googleServerClientId : null,
+          serverClientId: DefaultFirebaseOptions.googleServerClientId,
         );
         _googleInitialized = true;
       }
@@ -192,14 +189,42 @@ class FirebaseAuthService implements AuthService {
       );
       final idToken = account.authentication.idToken;
       if (idToken == null || idToken.isEmpty) {
-        throw StateError('Google sign-in did not return an ID token');
+        throw const SignInException(
+          'GoogleSignIn:missing-id-token: Google sign-in did not return an ID token. '
+          'serverClientId must be the Web OAuth client.',
+        );
       }
-      return await _auth.signInWithCredential(
-        GoogleAuthProvider.credential(idToken: idToken),
-      );
+      return await _signInWithGoogleIdToken(idToken);
     } on SignInException {
       rethrow;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          androidGoogleIdToken == null ||
+          defaultTargetPlatform != TargetPlatform.android) {
+        throw SignInException(signInErrorMessage(e));
+      }
+      try {
+        return await _signInWithGoogleIdToken(
+          await androidGoogleIdToken!.getBrowserIdToken(),
+        );
+      } catch (fallback) {
+        throw SignInException(
+          '${signInErrorMessage(e)} (browser fallback: ${signInErrorMessage(fallback)})',
+        );
+      }
     } catch (e) {
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          androidGoogleIdToken != null) {
+        try {
+          return await _signInWithGoogleIdToken(
+            await androidGoogleIdToken!.getBrowserIdToken(),
+          );
+        } catch (fallback) {
+          throw SignInException(
+            '${signInErrorMessage(e)} (browser fallback: ${signInErrorMessage(fallback)})',
+          );
+        }
+      }
       if (defaultTargetPlatform == TargetPlatform.android) {
         throw SignInException(signInErrorMessage(e));
       }

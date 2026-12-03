@@ -4,7 +4,8 @@ Checklist for publishing the Android app. This is an operations guide, not legal
 
 **Do not commit keystores, `android/key.properties`, or Play / Firebase secrets.**
 
-Live web (hosts the privacy policy and the account-deletion page): https://michaelady.github.io/PersonalFinanceTracker/
+Live app: https://michaelady.github.io/PersonalFinanceTracker/
+Privacy, deletion, and disclaimer: https://michaelady.github.io/zentho-site/
 
 ## Identity (do not change after the first upload)
 
@@ -77,8 +78,9 @@ Play App Signing: in Play Console enable it (required for new apps). Play holds 
 - **Full description**: Zentho is a personal finance tracker for households. It does not hold or move money and it is not financial advice. Keep shared and private ledgers, convert currencies, set budgets and goals, import CSV, and follow stock/ETF holdings. Works offline on this device. Optional Google or email sign-in syncs an encrypted copy; a forgotten passphrase cannot be recovered.
 - **App category**: typically **Finance**.
 - **Contact email**: required. Website: `https://michaelady.github.io/PersonalFinanceTracker/`
-- **Privacy policy URL** (required): `https://michaelady.github.io/PersonalFinanceTracker/privacy.html` (source `web/privacy.html`). Override the in-app link with `--dart-define=PRIVACY_POLICY_URL=...` if you move it.
-- **Account deletion URL** (required for apps that offer accounts): `https://michaelady.github.io/PersonalFinanceTracker/delete-account.html`. The same action exists in the app under Account → Delete account. Data safety answers: [`docs/play-data-safety.md`](play-data-safety.md).
+- **Privacy policy URL** (required): `https://michaelady.github.io/zentho-site/privacy.html`. Override the in-app link with `--dart-define=PRIVACY_POLICY_URL=...` if you move it.
+- **Account deletion URL** (required for apps that offer accounts): `https://michaelady.github.io/zentho-site/delete-account.html`. The same action exists in the app under Account → Delete account.
+- **Disclaimer URL**: `https://michaelady.github.io/zentho-site/disclaimer.html`. Data safety answers: [`docs/play-data-safety.md`](play-data-safety.md).
 
 ### Graphics
 
@@ -113,7 +115,7 @@ Fill the form from [`docs/play-data-safety.md`](play-data-safety.md). Short vers
 - Optional account (Google or email/password). Email verification is required before an email account syncs.
 - Financial data stays on device if the user never signs in. If they sign in, Firestore stores AES-GCM ciphertext under `users/{uid}` only. The passphrase is not uploaded and cannot be reset.
 - Encrypted in transit (HTTPS).
-- Delete account in the app, and `https://michaelady.github.io/PersonalFinanceTracker/delete-account.html` if they cannot open the app.
+- Delete account in the app, and `https://michaelady.github.io/zentho-site/delete-account.html` if they cannot open the app.
 - Android cloud backup of app data is **off**.
 - Optional quote API tokens stay on the device.
 - Bill scan on Android sends the photo to OCR.space. Web scan stays in the browser.
@@ -173,7 +175,7 @@ base64 -w0 "$HOME/zentho-upload.p12"
 
 - [ ] Register upload-key SHA-256 `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2` in Firebase and Play app signing. Do not commit the keystore.
 - [ ] Confirm Play package id stays `com.zentho.zentho` (shown version **1.0.5**; internal versionCode 13)
-- [ ] Confirm `web/privacy.html` and `web/delete-account.html` are deployed, and paste both URLs into Play
+- [ ] Paste https://michaelady.github.io/zentho-site/privacy.html and https://michaelady.github.io/zentho-site/delete-account.html into Play
 - [ ] Play developer account / contact email / physical address if Play asks
 - [ ] 512×512 icon, 1024×500 feature graphic, phone screenshots
 - [ ] Data safety + content rating + target audience in Console

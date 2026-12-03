@@ -265,13 +265,23 @@ class SettingsScreen extends StatelessWidget {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.gavel_outlined),
+                title: const Text('Disclaimer'),
+                subtitle: const Text(
+                  'Zentho is a tracker. It does not hold or move money.',
+                ),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => _openUri(context, ZenthoLegal.disclaimerUri),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.privacy_tip_outlined),
                 title: const Text('Privacy policy'),
                 subtitle: const Text(
                   'How Zentho stores financial data on this device and in the cloud',
                 ),
                 trailing: const Icon(Icons.open_in_new),
-                onTap: () => _openPrivacyPolicy(context),
+                onTap: () => _openUri(context, ZenthoLegal.privacyPolicyUri),
               ),
               const SizedBox(height: 24),
               const FinanceDisclaimer(),
@@ -288,14 +298,14 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openPrivacyPolicy(BuildContext context) async {
+  Future<void> _openUri(BuildContext context, Uri uri) async {
     final launched = await launchUrl(
-      ZenthoLegal.privacyPolicyUri,
+      uri,
       mode: LaunchMode.externalApplication,
     );
     if (launched || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open the privacy policy')),
+      const SnackBar(content: Text('Could not open the link')),
     );
   }
 

@@ -73,7 +73,7 @@ class IdentityToolkitClient {
   /// identifier hint from [createGoogleAuthUri].
   String buildGoogleAuthorizationUrl({String? nonce}) {
     return Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
-      'client_id': DefaultFirebaseOptions.googleWebClientId,
+      'client_id': DefaultFirebaseOptions.googleServerClientId,
       'redirect_uri': authHandlerUrl,
       'response_type': 'id_token',
       'scope': 'openid email profile',

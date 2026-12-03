@@ -4,11 +4,11 @@ Use this while filling **Play Console → App content → Data safety**. It matc
 
 Privacy policy URL:
 
-`https://michaelady.github.io/PersonalFinanceTracker/privacy.html`
+`https://michaelady.github.io/zentho-site/privacy.html`
 
 Account deletion URL (also linked from the policy and from **Delete account** in the app):
 
-`https://michaelady.github.io/PersonalFinanceTracker/delete-account.html`
+`https://michaelady.github.io/zentho-site/delete-account.html`
 
 ## Form-level answers
 
@@ -46,7 +46,7 @@ Deletion removes the Firebase Auth user and the Firestore documents under `users
 | Practice | Answer |
 | --- | --- |
 | Data is encrypted in transit | Yes |
-| Users can request data deletion | Yes — in-app and `delete-account.html` |
+| Users can request data deletion | Yes — in-app and https://michaelady.github.io/zentho-site/delete-account.html |
 | Independent security review | No, unless you have commissioned one |
 | Uptime / Play Families | Not a Families app. Target audience 18+. |
 

@@ -1,13 +1,11 @@
-# Privacy policy
+# Privacy policy, deletion, and disclaimer
 
-The policy that ships with the site is [`web/privacy.html`](../web/privacy.html), published at:
+These pages live on the zentho-site GitHub Pages repo:
 
-https://michaelady.github.io/PersonalFinanceTracker/privacy.html
+- https://michaelady.github.io/zentho-site/privacy.html
+- https://michaelady.github.io/zentho-site/delete-account.html
+- https://michaelady.github.io/zentho-site/disclaimer.html
 
-Account deletion (Play’s web URL requirement) is [`web/delete-account.html`](../web/delete-account.html):
+The in-app links default to those URLs (`lib/legal/zentho_legal.dart`). Override with `--dart-define=PRIVACY_POLICY_URL=...`, `--dart-define=ACCOUNT_DELETION_URL=...`, and `--dart-define=DISCLAIMER_URL=...`.
 
-https://michaelady.github.io/PersonalFinanceTracker/delete-account.html
-
-This file is not a second policy. If a lawyer revises the wording, edit `web/privacy.html` and deploy the web app. The in-app links default to those URLs (`lib/legal/zentho_legal.dart`) and can be overridden with `--dart-define=PRIVACY_POLICY_URL=...` and `--dart-define=ACCOUNT_DELETION_URL=...`.
-
-Play Data safety answers that match the page: [`play-data-safety.md`](play-data-safety.md).
+`web/privacy.html`, `web/delete-account.html`, and `web/disclaimer.html` in this repo only redirect to that site.

@@ -16,7 +16,7 @@ void main() {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final raw = RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec)!.group(1)!;
     final name = raw.split('+').first;
-    expect(name, '1.0.6');
+    expect(name, '1.0.7');
     expect(ZenthoVersion.display, name);
     expect(ZenthoVersion.display.contains('+'), isFalse);
     expect(ZenthoVersion.display.contains('13'), isFalse);

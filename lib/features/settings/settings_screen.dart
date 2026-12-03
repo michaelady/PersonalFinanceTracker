@@ -21,6 +21,7 @@ import '../bills/bill_scan_flow.dart';
 import '../reports/reports_screen.dart';
 import '../user/account_cloud_section.dart';
 import '../user/user_screen.dart';
+import '../walkthrough/walkthrough_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -148,7 +149,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Market data', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                'Market data',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -247,13 +251,30 @@ class SettingsScreen extends StatelessWidget {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.delete_forever_outlined,
-                    color: Colors.red.shade700),
-                title: const Text('Clear all data'),
-                subtitle: const Text(
-                  'Wipe this device and return to setup',
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: Colors.red.shade700,
                 ),
+                title: const Text('Clear all data'),
+                subtitle: const Text('Wipe this device and return to setup'),
                 onTap: () => _clearAll(context, repo),
+              ),
+              const SizedBox(height: 24),
+              Text('Help', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              ListTile(
+                key: const Key('replay-walkthrough'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.explore_outlined),
+                title: const Text('Replay walkthrough'),
+                subtitle: const Text(
+                  'A short tour of Home, Activity, and the other tabs',
+                ),
+                onTap: () {
+                  final tour = context.read<WalkthroughController>();
+                  Navigator.of(context).pop();
+                  tour.replay();
+                },
               ),
               const SizedBox(height: 24),
               Text('About', style: Theme.of(context).textTheme.titleLarge),
@@ -300,20 +321,14 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _openUri(BuildContext context, Uri uri) async {
-    final launched = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (launched || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open the link')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Could not open the link')));
   }
 
-  Future<void> _clearAll(
-    BuildContext context,
-    FinanceRepository repo,
-  ) async {
+  Future<void> _clearAll(BuildContext context, FinanceRepository repo) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -339,15 +354,12 @@ class SettingsScreen extends StatelessWidget {
     await repo.clearAllData();
     if (!context.mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('All data cleared')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('All data cleared')));
   }
 
-  Future<void> _addProfile(
-    BuildContext context,
-    FinanceRepository repo,
-  ) async {
+  Future<void> _addProfile(BuildContext context, FinanceRepository repo) async {
     final controller = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -380,8 +392,7 @@ class SettingsScreen extends StatelessWidget {
     FinanceRepository repo,
     CurrencyRate rate,
   ) async {
-    final controller =
-        TextEditingController(text: rate.rateToMain.toString());
+    final controller = TextEditingController(text: rate.rateToMain.toString());
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -481,8 +492,9 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     FinanceRepository repo,
   ) async {
-    final controller =
-        TextEditingController(text: repo.alphaVantageToken ?? '');
+    final controller = TextEditingController(
+      text: repo.alphaVantageToken ?? '',
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -538,8 +550,7 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     FinanceRepository repo,
   ) async {
-    final controller =
-        TextEditingController(text: repo.twelveDataToken ?? '');
+    final controller = TextEditingController(text: repo.twelveDataToken ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -591,10 +602,7 @@ class SettingsScreen extends StatelessWidget {
     controller.dispose();
   }
 
-  Future<void> _exportCsv(
-    BuildContext context,
-    FinanceRepository repo,
-  ) async {
+  Future<void> _exportCsv(BuildContext context, FinanceRepository repo) async {
     try {
       final exported = repo.exportFullCsv();
       final bytes = utf8.encode(exported.csvBody);
@@ -616,21 +624,18 @@ class SettingsScreen extends StatelessWidget {
         );
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Exported ${exported.fileName}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Exported ${exported.fileName}')));
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Export failed: $e')));
     }
   }
 
-  Future<void> _importCsv(
-    BuildContext context,
-    FinanceRepository repo,
-  ) async {
+  Future<void> _importCsv(BuildContext context, FinanceRepository repo) async {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -685,7 +690,7 @@ class SettingsScreen extends StatelessWidget {
               warningCount == 0
                   ? 'Full data import complete'
                   : 'Full data import complete ($warningCount warning'
-                      '${warningCount == 1 ? '' : 's'})',
+                        '${warningCount == 1 ? '' : 's'})',
             ),
           ),
         );
@@ -707,9 +712,9 @@ class SettingsScreen extends StatelessWidget {
       }
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Import failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Import failed: $e')));
     }
   }
 }

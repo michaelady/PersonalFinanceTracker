@@ -14,6 +14,10 @@ class LocalStore {
   static const _alphaVantageKey = 'zentho_alphavantage_token_v1';
   static const _twelveDataKey = 'zentho_twelvedata_token_v1';
 
+  /// Device-only. Not part of [FinanceSnapshot], so it is never uploaded.
+  static const walkthroughSeenKey = 'zentho_walkthrough_seen_v1';
+  static const walkthroughPendingKey = 'zentho_walkthrough_pending_v1';
+
   Future<FinanceSnapshot?> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -149,6 +153,30 @@ class LocalStore {
     }
   }
 
+  Future<bool> walkthroughSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(walkthroughSeenKey) ?? false;
+  }
+
+  Future<bool> walkthroughPending() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(walkthroughPendingKey) ?? false;
+  }
+
+  /// First entry into the app after setup. Clears any previous "seen" mark.
+  Future<void> markWalkthroughPending() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(walkthroughPendingKey, true);
+    await prefs.setBool(walkthroughSeenKey, false);
+  }
+
+  /// Skip, Done, and the upgrade path. The tour stays dismissed until Replay.
+  Future<void> markWalkthroughSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(walkthroughSeenKey, true);
+    await prefs.setBool(walkthroughPendingKey, false);
+  }
+
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsKey);
@@ -158,5 +186,7 @@ class LocalStore {
     await prefs.remove(_finnhubKey);
     await prefs.remove(_alphaVantageKey);
     await prefs.remove(_twelveDataKey);
+    await prefs.remove(walkthroughSeenKey);
+    await prefs.remove(walkthroughPendingKey);
   }
 }

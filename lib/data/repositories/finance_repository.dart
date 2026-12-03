@@ -165,6 +165,7 @@ class FinanceRepository extends ChangeNotifier {
       error = e.toString();
       _seedEmpty();
     } finally {
+      await _settleWalkthroughForExistingLedger();
       loading = false;
       notifyListeners();
     }
@@ -756,6 +757,8 @@ class FinanceRepository extends ChangeNotifier {
     goals = [];
     holdings = [];
     shareTransactions = [];
+    // Before notify, so the first main-app frame can show the tour.
+    await _store.markWalkthroughPending();
     await _persist();
     await refreshRatesOnline();
   }
@@ -935,12 +938,23 @@ class FinanceRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _settleWalkthroughForExistingLedger() async {
+    if (!settings.onboardingComplete) return;
+    final seen = await _store.walkthroughSeen();
+    final pending = await _store.walkthroughPending();
+    if (!seen && !pending) {
+      // Upgrade: this ledger was already in use before the tour existed.
+      await _store.markWalkthroughSeen();
+    }
+  }
+
   /// Joins a household from an invite link / codes and becomes a new member.
   Future<void> joinHousehold({
     required String cloudId,
     required String inviteKey,
     required String displayName,
   }) async {
+    final firstEntry = !settings.onboardingComplete;
     householdSyncing = true;
     householdSyncError = null;
     notifyListeners();
@@ -985,6 +999,9 @@ class FinanceRepository extends ChangeNotifier {
       _ensureSupportedCurrencies();
       await _writeLocalSnapshot();
       _applyingRemote = false;
+      if (firstEntry && !await _store.walkthroughSeen()) {
+        await _store.markWalkthroughPending();
+      }
 
       // Publish the new member so the host sees them.
       await syncHousehold(pushOnly: true);

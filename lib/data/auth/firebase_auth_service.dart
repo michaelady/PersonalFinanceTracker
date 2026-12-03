@@ -24,7 +24,11 @@ String firebaseAuthErrorMessage(FirebaseAuthException error) {
     case 'requires-recent-login':
       return 'Sign in again, then delete the account.';
     default:
-      return error.message ?? 'Sign-in failed';
+      final detail = error.message?.trim();
+      if (detail == null || detail.isEmpty || detail.toLowerCase() == 'error') {
+        return '${error.code}: sign-in failed';
+      }
+      return '$detail (${error.code})';
   }
 }
 

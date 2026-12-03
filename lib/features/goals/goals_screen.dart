@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
+import '../../domain/services/money_math.dart';
 import '../../domain/services/supported_currencies.dart';
 import '../../theme/zentho_colors.dart';
 import '../../widgets/money_text.dart';
@@ -207,13 +208,13 @@ class GoalsScreen extends StatelessWidget {
     );
 
     if (ok == 'save' && name.text.trim().isNotEmpty) {
-      final targetAmount = double.tryParse(target.text.trim()) ?? 0;
+      final targetAmount = MoneyMath.parseUserAmount(target.text) ?? 0;
       if (isEditing) {
         await repo.updateGoal(
           existing.copyWith(
             name: name.text.trim(),
             targetAmount: targetAmount,
-            currentAmount: double.tryParse(current.text.trim()) ??
+            currentAmount: MoneyMath.parseUserAmount(current.text) ??
                 existing.currentAmount,
             currencyCode: currencyCode,
             visibility: visibility,
@@ -268,7 +269,7 @@ class GoalsScreen extends StatelessWidget {
       ),
     );
     if (ok == true) {
-      final add = double.tryParse(controller.text.trim()) ?? 0;
+      final add = MoneyMath.parseUserAmount(controller.text) ?? 0;
       await repo.updateGoalProgress(goal.id, goal.currentAmount + add);
     }
     controller.dispose();

@@ -508,6 +508,14 @@ class FinanceRepository extends ChangeNotifier {
     await _reconcileUserCloud();
   }
 
+  void _requireEmail(String email) {
+    final trimmed = email.trim();
+    final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed);
+    if (!ok) {
+      throw const SignInException('Enter a valid email address.');
+    }
+  }
+
   void _requirePassword(String password) {
     if (password.length < 8 || password.trim().length < 8) {
       throw const SignInException(
@@ -535,6 +543,7 @@ class FinanceRepository extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
+    _requireEmail(email);
     _requirePassword(password);
     accountSyncError = null;
     accountSyncing = true;
@@ -554,7 +563,8 @@ class FinanceRepository extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
-    if (email.trim().isEmpty || password.isEmpty) {
+    _requireEmail(email);
+    if (password.isEmpty) {
       throw const SignInException('Enter your email and password.');
     }
     accountSyncError = null;
@@ -727,6 +737,7 @@ class FinanceRepository extends ChangeNotifier {
     rates = FxRateService.defaultRatesFor(mainCurrency);
     ratesSource = 'offline defaults (2026-08-02)';
     ratesUpdatedAt = DateTime.now().toUtc();
+    accountSyncError = null;
     accounts = [
       Account(
         id: starterAccount.id,

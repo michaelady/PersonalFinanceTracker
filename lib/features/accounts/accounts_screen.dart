@@ -191,7 +191,7 @@ class AccountsScreen extends StatelessWidget {
     );
 
     if (ok == 'save' && name.text.trim().isNotEmpty) {
-      final opening = double.tryParse(balance.text.trim()) ?? 0;
+      final opening = MoneyMath.parseUserAmount(balance.text) ?? 0;
       if (isEditing) {
         await repo.updateAccount(
           existing.copyWith(

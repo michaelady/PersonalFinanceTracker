@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../branding/zentho_logo.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
+import '../../domain/services/money_math.dart';
 import '../../domain/services/csv_data_exchange.dart';
 import '../../legal/zentho_legal.dart';
 import '../../legal/zentho_version.dart';
@@ -405,7 +406,7 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (ok == true) {
-      final value = double.tryParse(controller.text.trim());
+      final value = MoneyMath.parseUserAmount(controller.text);
       if (value != null && value > 0) {
         await repo.upsertRate(
           CurrencyRate(

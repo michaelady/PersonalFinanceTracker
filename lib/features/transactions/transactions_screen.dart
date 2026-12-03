@@ -253,7 +253,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
   }
 
   String? _validateAmount(String raw) {
-    final amount = double.tryParse(raw.trim());
+    final amount = MoneyMath.parseUserAmount(raw);
     if (amount == null || amount <= 0) {
       return 'Enter an amount greater than 0';
     }
@@ -270,7 +270,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
       setState(() => _amountError = 'Choose an account and category');
       return;
     }
-    final amount = double.parse(_amount.text.trim());
+    final amount = MoneyMath.parseUserAmount(_amount.text)!;
 
     final note = _note.text.trim();
     String? createdId;

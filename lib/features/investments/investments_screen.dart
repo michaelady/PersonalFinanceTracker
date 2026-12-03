@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../data/services/quote_client.dart';
 import '../../domain/models/models.dart';
+import '../../domain/services/money_math.dart';
 import '../../domain/services/portfolio_math.dart';
 import '../../domain/services/supported_currencies.dart';
 import '../../theme/zentho_colors.dart';
@@ -1445,10 +1446,10 @@ class _HoldingEditorState extends State<_HoldingEditor> {
         repo.shareTransactions.any((t) => t.holdingId == widget.existing!.id);
     final shares = hasLedger
         ? widget.existing!.shares
-        : double.tryParse(_shares.text.trim()) ?? 0;
+        : MoneyMath.parseUserAmount(_shares.text) ?? 0;
     final cost = hasLedger
         ? widget.existing!.averageCostPerShare
-        : double.tryParse(_cost.text.trim()) ?? 0;
+        : MoneyMath.parseUserAmount(_cost.text) ?? 0;
     if (ticker.isEmpty || (!hasLedger && shares <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter a ticker and shares')),
@@ -1934,10 +1935,10 @@ class _ShareTransactionEditorState extends State<_ShareTransactionEditor> {
   }
 
   Future<void> _save(FinanceRepository repo) async {
-    final shares = double.tryParse(_shares.text.trim()) ?? 0;
-    final price = double.tryParse(_price.text.trim()) ?? 0;
-    final amount = double.tryParse(_amount.text.trim()) ?? 0;
-    final fee = double.tryParse(_fee.text.trim()) ?? 0;
+    final shares = MoneyMath.parseUserAmount(_shares.text) ?? 0;
+    final price = MoneyMath.parseUserAmount(_price.text) ?? 0;
+    final amount = MoneyMath.parseUserAmount(_amount.text) ?? 0;
+    final fee = MoneyMath.parseUserAmount(_fee.text) ?? 0;
     String? error;
     if (_isEditing) {
       error = await repo.updateShareTransaction(

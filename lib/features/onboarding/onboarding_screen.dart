@@ -5,6 +5,7 @@ import '../../branding/zentho_logo.dart';
 import '../../data/auth/auth_service.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
+import '../../domain/services/money_math.dart';
 import '../../domain/services/supported_currencies.dart';
 import '../../theme/zentho_colors.dart';
 import '../../widgets/finance_disclaimer.dart';
@@ -41,7 +42,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _finish() async {
     setState(() => _busy = true);
     final repo = context.read<FinanceRepository>();
-    final balance = double.tryParse(_balanceController.text.trim()) ?? 0;
+    final balance = MoneyMath.parseUserAmount(_balanceController.text) ?? 0;
     await repo.completeOnboarding(
       mainCurrency: _currency,
       primaryName: _nameController.text.trim().isEmpty

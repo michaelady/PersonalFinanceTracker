@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Build sideloadable Zentho APKs (arm64 for most phones, plus 32-bit and x86).
+# Release signing uses android/key.properties when that file points at a
+# keystore; otherwise the debug key. Never commit key.properties or the .p12.
+# CI uses scripts/ci-configure-android-signing.sh and GitHub secrets instead.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

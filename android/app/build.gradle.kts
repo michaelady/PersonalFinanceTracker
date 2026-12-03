@@ -1,4 +1,3 @@
-import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
@@ -8,9 +7,41 @@ plugins {
 }
 
 val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+// CI sets ZENTHO_KEY_PROPERTIES to a file under RUNNER_TEMP. Local builds use
+// android/key.properties (gitignored). Neither file is committed.
+val keystorePropertiesFile = listOfNotNull(
+    System.getenv("ZENTHO_KEY_PROPERTIES")?.trim()?.takeIf { it.isNotEmpty() }?.let { file(it) },
+    rootProject.file("key.properties"),
+).firstOrNull { it.isFile }
+if (keystorePropertiesFile != null) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+fun signingProp(name: String): String? =
+    keystoreProperties.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile = signingProp("storeFile")?.let { path ->
+    file(path).takeIf { it.isFile }
+}
+val releaseStorePassword = signingProp("storePassword")
+val releaseKeyAlias = signingProp("keyAlias")
+val releaseKeyPassword = signingProp("keyPassword")
+val hasReleaseKeystore = releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+val releaseStoreType = signingProp("storeType") ?: releaseStoreFile?.name?.let { name ->
+    when {
+        name.endsWith(".p12", ignoreCase = true) ||
+            name.endsWith(".pfx", ignoreCase = true) -> "PKCS12"
+        else -> null
+    }
+}
+if (keystorePropertiesFile != null && !hasReleaseKeystore) {
+    logger.warn(
+        "Upload keystore config is incomplete or the store file is missing. " +
+            "Release builds will use the debug key.",
+    )
 }
 
 android {
@@ -33,23 +64,32 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (hasReleaseKeystore) {
+            val alias = releaseKeyAlias!!
+            val keyPass = releaseKeyPassword!!
+            val store = releaseStoreFile!!
+            val storePass = releaseStorePassword!!
+            val type = releaseStoreType
             create("release") {
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
-                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = alias
+                keyPassword = keyPass
+                storeFile = store
+                storePassword = storePass
+                if (type != null) {
+                    storeType = type
+                }
             }
         }
     }
 
     buildTypes {
         release {
-            // Play uploads need a real upload keystore via android/key.properties
-            // (gitignored). Without it, Gradle falls back to the debug key so CI
-            // and `flutter build appbundle --release` still succeed for smoke tests.
+            // Upload-key signing when ZENTHO_KEY_PROPERTIES or android/key.properties
+            // points at a keystore. Otherwise the debug key, so forks and PRs
+            // without the GitHub secrets still build. Do not upload a debug-signed
+            // AAB to Play.
             signingConfig =
-                if (keystorePropertiesFile.exists()) {
+                if (hasReleaseKeystore) {
                     signingConfigs.getByName("release")
                 } else {
                     signingConfigs.getByName("debug")

@@ -18,7 +18,10 @@ The project already has public client values for `zentho-db83e` in that file. Re
    - **Zentho Web** is registered with **Fraud Defense (formerly reCAPTCHA Enterprise)**. The plain reCAPTCHA v3 provider is deprecated and its secret field is disabled, so the app must not use it. The Enterprise site key is `DefaultFirebaseOptions.recaptchaV3SiteKey`. The web client activates `ReCaptchaEnterpriseProvider` with that key.
    - The **Android** app `com.zentho.zentho` is registered. Its app id is `androidAppId` and its client API key is `androidApiKey`.
    - **Play Integrity is not registered** for that Android app. `playIntegrityRegistered` stays `false`, so release builds do not activate Play Integrity. If no App Check token is available, sign-in and Firestore continue. Do not flip the flag until Play Integrity is registered and a release build can mint a token.
-   - Add the SHA-256 of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity) before relying on native Google sign-in or Play Integrity.
+   - Add these SHA-256 fingerprints on the Android app (`com.zentho.zentho`) before relying on native Google sign-in or Play Integrity:
+     - **Upload key** (the permanent PKCS12 key, alias `zentho-upload`, RSA 2048). Certificate SHA-256: `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2`. Add it under Firebase → Project settings → Your apps → Android → SHA certificate fingerprints, and in Play Console → Test and release → App integrity → App signing as the upload key certificate.
+     - **Play app-signing key** SHA-256, after Play App Signing is enabled (Play holds that key; it is not the upload key above).
+   - The upload keystore and its passwords live only in GitHub Actions secrets (`ZENTHO_KEYSTORE_BASE64`, `ZENTHO_KEYSTORE_PASSWORD`, `ZENTHO_KEY_PASSWORD`, `ZENTHO_KEY_ALIAS`). CI decodes the keystore under the runner temp directory. Do not commit the `.p12` or `android/key.properties`.
    - **Leave enforcement off** for Firestore and Authentication. Turn it on only after a release build gets a web Enterprise token (and, later, a Play Integrity token) without errors.
 
 ## 2. Publish the rules

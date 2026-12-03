@@ -31,17 +31,24 @@ SDK targets (pinned in `android/app/build.gradle.kts`):
 
 Launcher / adaptive icons: `android/app/src/main/res/mipmap-*` plus `mipmap-anydpi-v26`. Brand source: `assets/branding/zentho_app_icon.png`.
 
-## 1. Upload keystore (local, never in git)
+## 1. Upload key (never in git)
 
-```bash
-keytool -genkey -v \
-  -keystore "$HOME/zentho-upload-keystore.jks" \
-  -storetype JKS \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -alias upload
-```
+The permanent upload key already exists. It is a **PKCS12** keystore, alias `zentho-upload`, RSA 2048.
 
-Copy `android/key.properties.example` to `android/key.properties` and set `storePassword`, `keyPassword`, `keyAlias`, and `storeFile` (absolute path). Keep the `.jks` and passwords in a password manager. If you lose the upload key, Play App Signing can still ship updates after you go through Play’s upload-key reset.
+Certificate SHA-256 (public; this is not a secret):
+
+`4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2`
+
+Add that fingerprint in both places:
+
+- Firebase console → Project settings → Your apps → Android `com.zentho.zentho` → SHA certificate fingerprints.
+- Play Console → Test and release → App integrity → App signing → upload key certificate.
+
+Also add the **Play app-signing** certificate SHA-256 in Firebase after Play App Signing is turned on. That key is different and stays with Play.
+
+GitHub Actions release builds read the keystore from repository secrets `ZENTHO_KEYSTORE_BASE64`, `ZENTHO_KEYSTORE_PASSWORD`, `ZENTHO_KEY_PASSWORD`, and `ZENTHO_KEY_ALIAS`. The workflow decodes the `.p12` under the runner temp directory (`scripts/ci-configure-android-signing.sh`). It is not committed and not uploaded as an artifact. If any secret is missing, Gradle signs with the debug key so the job still succeeds. Do not upload a debug-signed AAB to Play.
+
+For a local release build, copy `android/key.properties.example` to `android/key.properties` and point `storeFile` at your local copy of the `.p12`. Both that file and the keystore are gitignored. Keep the passwords in a password manager. If you lose the upload key, Play App Signing can still ship updates after Play’s upload-key reset.
 
 ## 2. Build the AAB
 
@@ -53,7 +60,7 @@ flutter build appbundle --release
 
 Output: `build/app/outputs/bundle/release/app-release.aab`
 
-Without `android/key.properties`, Gradle **debug-signs** the bundle so CI and local smoke builds work. **Do not upload a debug-signed AAB to Play.**
+Without `android/key.properties` (local) or the `ZENTHO_KEYSTORE_*` secrets (CI), Gradle **debug-signs** the bundle so smoke builds work. **Do not upload a debug-signed AAB to Play.**
 
 Play App Signing: in Play Console enable it (required for new apps). Play holds the app-signing key; you sign uploads with the upload keystore above.
 
@@ -144,28 +151,28 @@ Do not use the sideload APKs in `android-dist/` for Play. Those are debug-key AP
 
 ## 7. CI
 
-`.github/workflows/build-android.yml` builds release APKs **and** an AAB on pull requests and `main` (debug-signed unless secrets are set).
+`.github/workflows/build-android.yml` builds release APKs **and** an AAB on pull requests and `main`. `.github/workflows/build-android-aab.yml` builds an AAB on version tags `v*` and on **workflow_dispatch**.
 
-`.github/workflows/build-android-aab.yml` builds an AAB on version tags `v*` (for example `v1.0.0`) and on **workflow_dispatch**. Optional repo secrets:
+Both call `scripts/ci-configure-android-signing.sh`. Repository secrets:
 
 | Secret | Purpose |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | Base64 of the `.jks` / `.keystore` |
-| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` |
-| `ANDROID_KEY_PASSWORD` | `keyPassword` |
-| `ANDROID_KEY_ALIAS` | usually `upload` |
+| `ZENTHO_KEYSTORE_BASE64` | Base64 of the PKCS12 upload keystore (`.p12`) |
+| `ZENTHO_KEYSTORE_PASSWORD` | Store password |
+| `ZENTHO_KEY_PASSWORD` | Key password |
+| `ZENTHO_KEY_ALIAS` | `zentho-upload` |
 
-If those secrets are missing, the job still produces a **debug-signed** AAB artifact for smoke tests — not for Play.
+The script writes the keystore and `key.properties` under `RUNNER_TEMP` and does not print the secrets. If any secret is missing (forks, or a pull request that cannot read secrets), the job still produces a **debug-signed** artifact for smoke tests — not for Play.
 
 ```bash
-# encode a keystore for the secret (local machine only)
-base64 -i "$HOME/zentho-upload-keystore.jks" | tr -d '\n'
+# encode the keystore for the secret (local machine only; do not commit the output)
+base64 -w0 "$HOME/zentho-upload.p12"
 ```
 
 ## Adrian still needs to fill in
 
-- [ ] Generate and back up the upload keystore; create `android/key.properties` locally
-- [ ] Confirm Play package id stays `com.zentho.zentho`
+- [ ] Register upload-key SHA-256 `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2` in Firebase and Play app signing. Do not commit the keystore.
+- [ ] Confirm Play package id stays `com.zentho.zentho` (version for this branch: `1.0.5+13`)
 - [ ] Confirm `web/privacy.html` and `web/delete-account.html` are deployed, and paste both URLs into Play
 - [ ] Play developer account / contact email / physical address if Play asks
 - [ ] 512×512 icon, 1024×500 feature graphic, phone screenshots

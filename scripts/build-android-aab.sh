@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Build a Play-uploadable Android App Bundle (AAB).
-# Signs with android/key.properties when present; otherwise the debug key
-# (smoke only — do not upload a debug-signed AAB to Play).
+# Signs with android/key.properties when it points at the PKCS12 upload key
+# (alias zentho-upload). Otherwise the debug key — smoke only, not for Play.
+# Never commit key.properties or the keystore. CI uses
+# scripts/ci-configure-android-signing.sh and the ZENTHO_KEYSTORE_* secrets.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

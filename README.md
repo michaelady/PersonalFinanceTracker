@@ -74,11 +74,11 @@ Play uploads must be an **AAB** signed with an upload keystore, not the sideload
 
 ```bash
 cp android/key.properties.example android/key.properties
-# edit passwords + storeFile, generate the .jks as documented in docs/play-store.md
+# point storeFile at the local PKCS12 upload key (alias zentho-upload); never commit it
 ./scripts/build-android-aab.sh
 ```
 
-`applicationId` is `com.zentho.zentho`. Do not change it after the first Play upload. Never commit `android/key.properties` or the keystore.
+`applicationId` is `com.zentho.zentho`. Version on this branch is `1.0.5+13`. Do not change the application id after the first Play upload. Never commit `android/key.properties` or the keystore. CI release signing uses the `ZENTHO_KEYSTORE_*` secrets and falls back to the debug key when they are absent. The upload certificate SHA-256 must be registered in Firebase and Play app signing (`docs/firebase-deploy.md`).
 
 ## Test
 

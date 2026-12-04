@@ -7,6 +7,7 @@ import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
 import '../../domain/services/money_math.dart';
 import '../../theme/zentho_colors.dart';
+import '../../widgets/finance_disclaimer.dart';
 import '../../widgets/money_text.dart';
 import '../../widgets/responsive.dart';
 import '../../widgets/visibility_chip.dart';
@@ -57,6 +58,8 @@ class DashboardScreen extends StatelessWidget {
             'recurring items even if last booked in another month.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+          const SizedBox(height: 12),
+          const FinanceDisclaimer(),
           const SizedBox(height: 24),
           _HeroFlowChart(income: income, expense: expense, currency: currency),
           const SizedBox(height: 28),

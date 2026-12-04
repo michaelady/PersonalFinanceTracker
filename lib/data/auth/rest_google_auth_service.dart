@@ -49,6 +49,8 @@ class RestGoogleAuthService implements AuthService {
       _session = _session!.copyWith(
         email: _session!.email ?? stored.email,
         displayName: _session!.displayName ?? stored.displayName,
+        emailVerified: stored.emailVerified,
+        providerIds: stored.providerIds,
       );
       await _sessions.save(_session!);
       _controller.add(currentUser);
@@ -68,6 +70,8 @@ class RestGoogleAuthService implements AuthService {
       session = session.copyWith(
         email: session.email ?? _session?.email,
         displayName: session.displayName ?? _session?.displayName,
+        emailVerified: _session?.emailVerified,
+        providerIds: _session?.providerIds,
       );
       _session = session;
       await _sessions.save(session);
@@ -79,6 +83,65 @@ class RestGoogleAuthService implements AuthService {
   Future<AuthUser> signInWithGoogle() async {
     final googleIdToken = await _tokenSource.getIdToken();
     final session = await _toolkit.signInWithGoogleIdToken(googleIdToken);
+    _session = session;
+    await _sessions.save(session);
+    _controller.add(session.user);
+    return session.user;
+  }
+
+  @override
+  Future<AuthUser> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final session = await _toolkit.signUpWithEmail(
+      email: email.trim(),
+      password: password,
+    );
+    return _adopt(session);
+  }
+
+  @override
+  Future<AuthUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final session = await _toolkit.signInWithEmail(
+      email: email.trim(),
+      password: password,
+    );
+    return _adopt(session);
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    final token = await idToken();
+    await _toolkit.sendEmailVerification(token);
+  }
+
+  @override
+  Future<AuthUser> reloadUser() async {
+    final session = _session;
+    if (session == null) {
+      throw const SignInException('Not signed in');
+    }
+    final freshToken = await idToken();
+    final lookedUp = await _toolkit.lookup(
+      session.copyWith(idToken: freshToken),
+    );
+    return _adopt(lookedUp);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final token = await idToken();
+    await _toolkit.deleteAccount(token);
+    _session = null;
+    await _sessions.clear();
+    _controller.add(null);
+  }
+
+  Future<AuthUser> _adopt(IdentityToolkitSession session) async {
     _session = session;
     await _sessions.save(session);
     _controller.add(session.user);

@@ -25,4 +25,9 @@ class MemoryUserCloudStore implements UserCloudStore {
       updatedAt: updatedAt.toUtc(),
     );
   }
+
+  @override
+  Future<void> deleteUserData(String uid) async {
+    docs.remove(uid);
+  }
 }

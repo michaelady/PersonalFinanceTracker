@@ -8,11 +8,51 @@ abstract final class MoneyMath {
   static String monthKey(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
 
+  /// Parses a typed amount. Accepts `12.50`, `12,50`, `1,234.56`, and `1.234,56`.
+  /// A single comma with exactly three trailing digits (`1,234`) is thousands.
+  /// Empty input returns null. Does not treat a lone dot (`1.234`) as thousands.
+  static double? parseUserAmount(String raw) {
+    var s = raw.trim().replaceAll('\u00a0', '').replaceAll(' ', '').replaceAll("'", '');
+    if (s.isEmpty) return null;
+    var negative = false;
+    if (s.startsWith('-')) {
+      negative = true;
+      s = s.substring(1);
+    } else if (s.startsWith('+')) {
+      s = s.substring(1);
+    }
+    s = s.replaceAll(RegExp(r'[^\d,.]'), '');
+    if (s.isEmpty || s == '.' || s == ',') return null;
+    if (s.contains(',') && s.contains('.')) {
+      if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+        s = s.replaceAll('.', '').replaceAll(',', '.');
+      } else {
+        s = s.replaceAll(',', '');
+      }
+    } else if (s.contains(',')) {
+      if (RegExp(r'^\d{1,3}(,\d{3})+$').hasMatch(s)) {
+        s = s.replaceAll(',', '');
+      } else {
+        s = s.replaceAll(',', '.');
+      }
+    } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(s) &&
+        '.'.allMatches(s).length > 1) {
+      s = s.replaceAll('.', '');
+    }
+    final value = double.tryParse(s);
+    if (value == null) return null;
+    return negative ? -value : value;
+  }
+
   /// Rounds [amount] to the ISO minor unit of [currencyCode] (JPY: 0 dp, else 2).
   static double roundToMinorUnits(double amount, String currencyCode) {
     final digits = SupportedCurrencies.fractionDigits(currencyCode);
     final factor = math.pow(10, digits).toDouble();
-    return (amount * factor).roundToDouble() / factor;
+    // 1.005 * 100 is 100.49999999999999 in IEEE doubles, which would round
+    // down. Nudge by a tiny amount so half-cent values round away from zero.
+    final scaled = amount * factor;
+    final nudged = scaled == 0 ? 0.0 : scaled + scaled.sign * 1e-8;
+    return nudged.roundToDouble() / factor;
   }
 
   static double rateFor(

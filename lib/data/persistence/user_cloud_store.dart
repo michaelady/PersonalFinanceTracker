@@ -20,6 +20,9 @@ abstract class UserCloudStore {
     FinanceSnapshot snapshot, {
     required DateTime updatedAt,
   });
+
+  /// Deletes the personal cloud ledger. Vault metadata is removed separately.
+  Future<void> deleteUserData(String uid) async {}
 }
 
 /// Used when Firebase is not initialized. Writes are no-ops.
@@ -35,4 +38,7 @@ class NoOpUserCloudStore implements UserCloudStore {
     FinanceSnapshot snapshot, {
     required DateTime updatedAt,
   }) async {}
+
+  @override
+  Future<void> deleteUserData(String uid) async {}
 }

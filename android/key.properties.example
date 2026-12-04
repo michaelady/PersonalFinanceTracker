@@ -1,17 +1,15 @@
 # Copy this file to android/key.properties and fill in local values.
 # android/key.properties is gitignored — never commit passwords or the keystore.
 #
-# Generate an upload keystore (keep this file offline / in a password manager):
-#
-#   keytool -genkey -v \
-#     -keystore "$HOME/zentho-upload-keystore.jks" \
-#     -storetype JKS \
-#     -keyalg RSA -keysize 2048 -validity 10000 \
-#     -alias upload
-#
-# Then point storeFile at that path (use / on macOS/Linux; \\ on Windows).
+# The permanent upload key is a PKCS12 store, alias zentho-upload, RSA 2048.
+# Its certificate SHA-256 (public) is
+# 4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2
+# Register that fingerprint on the Firebase Android app and in Play app signing.
+# GitHub Actions reads the keystore from repo secrets, not from this file.
+# See docs/firebase-deploy.md and docs/play-store.md.
 
 storePassword=replace-with-keystore-password
 keyPassword=replace-with-key-password
-keyAlias=upload
-storeFile=/absolute/path/to/zentho-upload-keystore.jks
+keyAlias=zentho-upload
+storeType=PKCS12
+storeFile=/absolute/path/to/zentho-upload.p12

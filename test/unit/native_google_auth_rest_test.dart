@@ -44,9 +44,18 @@ void main() {
         .buildGoogleAuthorizationUrl(nonce: 'n1');
     final uri = Uri.parse(url);
     expect(uri.host, 'accounts.google.com');
+    expect(DefaultFirebaseOptions.googleWebClientId, DefaultFirebaseOptions.googleServerClientId);
+    expect(
+      DefaultFirebaseOptions.googleServerClientId,
+      '1086631824200-a62ucca9e472i6okfd1d7dol59r96v9c.apps.googleusercontent.com',
+    );
+    expect(
+      DefaultFirebaseOptions.googleAndroidClientId,
+      isNot(DefaultFirebaseOptions.googleServerClientId),
+    );
     expect(
       uri.queryParameters['client_id'],
-      DefaultFirebaseOptions.googleWebClientId,
+      DefaultFirebaseOptions.googleServerClientId,
     );
     expect(uri.queryParameters['prompt'], 'select_account');
     expect(uri.queryParameters['response_type'], 'id_token');

@@ -14,12 +14,14 @@ class IdentityToolkitClient {
     http.Client? httpClient,
     String? apiKey,
     this.authHandlerUrl = DefaultFirebaseOptions.authHandlerUrl,
+    this.appCheckTokenProvider,
   })  : _http = httpClient ?? http.Client(),
         _apiKey = apiKey ?? DefaultFirebaseOptions.web.apiKey;
 
   final http.Client _http;
   final String _apiKey;
   final String authHandlerUrl;
+  final Future<String?> Function()? appCheckTokenProvider;
 
   Uri get _signInWithIdp => Uri.parse(
         'https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$_apiKey',
@@ -31,6 +33,26 @@ class IdentityToolkitClient {
 
   Uri get _refresh => Uri.parse(
         'https://securetoken.googleapis.com/v1/token?key=$_apiKey',
+      );
+
+  Uri get _signUp => Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$_apiKey',
+      );
+
+  Uri get _signInWithPassword => Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$_apiKey',
+      );
+
+  Uri get _sendOobCode => Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$_apiKey',
+      );
+
+  Uri get _lookup => Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=$_apiKey',
+      );
+
+  Uri get _delete => Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:delete?key=$_apiKey',
       );
 
   /// Google authorization URL for the project’s web OAuth client.
@@ -51,7 +73,7 @@ class IdentityToolkitClient {
   /// identifier hint from [createGoogleAuthUri].
   String buildGoogleAuthorizationUrl({String? nonce}) {
     return Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
-      'client_id': DefaultFirebaseOptions.googleWebClientId,
+      'client_id': DefaultFirebaseOptions.googleServerClientId,
       'redirect_uri': authHandlerUrl,
       'response_type': 'id_token',
       'scope': 'openid email profile',
@@ -73,13 +95,87 @@ class IdentityToolkitClient {
       'returnSecureToken': true,
       'returnIdpCredential': true,
     });
-    return IdentityToolkitSession.fromJson(json);
+    return IdentityToolkitSession.fromJson(json).copyWith(
+      emailVerified: json['emailVerified'] as bool? ?? true,
+      providerIds: const ['google.com'],
+    );
+  }
+
+  Future<IdentityToolkitSession> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final json = await _postJson(_signUp, {
+      'email': email,
+      'password': password,
+      'returnSecureToken': true,
+    });
+    final session = IdentityToolkitSession.fromJson(json).copyWith(
+      email: json['email'] as String? ?? email,
+      emailVerified: json['emailVerified'] as bool? ?? false,
+      providerIds: const ['password'],
+    );
+    await sendEmailVerification(session.idToken);
+    return session;
+  }
+
+  Future<IdentityToolkitSession> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final json = await _postJson(_signInWithPassword, {
+      'email': email,
+      'password': password,
+      'returnSecureToken': true,
+    });
+    return IdentityToolkitSession.fromJson(json).copyWith(
+      email: json['email'] as String? ?? email,
+      emailVerified: json['emailVerified'] as bool? ?? false,
+      providerIds: const ['password'],
+    );
+  }
+
+  Future<void> sendEmailVerification(String idToken) async {
+    await _postJson(_sendOobCode, {
+      'requestType': 'VERIFY_EMAIL',
+      'idToken': idToken,
+    });
+  }
+
+  Future<IdentityToolkitSession> lookup(IdentityToolkitSession session) async {
+    final json = await _postJson(_lookup, {'idToken': session.idToken});
+    final users = json['users'];
+    if (users is! List || users.isEmpty || users.first is! Map) {
+      throw const SignInException('Could not refresh the account');
+    }
+    final user = Map<String, dynamic>.from(users.first as Map);
+    final providers = <String>[];
+    final info = user['providerUserInfo'];
+    if (info is List) {
+      for (final item in info) {
+        if (item is Map && item['providerId'] is String) {
+          providers.add(item['providerId'] as String);
+        }
+      }
+    }
+    return session.copyWith(
+      email: user['email'] as String? ?? session.email,
+      displayName: user['displayName'] as String? ?? session.displayName,
+      emailVerified: user['emailVerified'] as bool? ?? session.emailVerified,
+      providerIds: providers.isEmpty ? session.providerIds : providers,
+    );
+  }
+
+  Future<void> deleteAccount(String idToken) async {
+    await _postJson(_delete, {'idToken': idToken});
   }
 
   Future<IdentityToolkitSession> refresh(String refreshToken) async {
+    final headers = await _headers();
+    headers['Content-Type'] = 'application/x-www-form-urlencoded';
     final response = await _http.post(
       _refresh,
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      headers: headers,
       body: {
         'grant_type': 'refresh_token',
         'refresh_token': refreshToken,
@@ -102,13 +198,26 @@ class IdentityToolkitClient {
     );
   }
 
+  Future<Map<String, String>> _headers() async {
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    try {
+      final appCheck = await appCheckTokenProvider?.call();
+      if (appCheck != null && appCheck.isNotEmpty) {
+        headers['X-Firebase-AppCheck'] = appCheck;
+      }
+    } catch (_) {
+      // Enforcement is off. Sign-in continues without an App Check token.
+    }
+    return headers;
+  }
+
   Future<Map<String, dynamic>> _postJson(
     Uri uri,
     Map<String, dynamic> body,
   ) async {
     final response = await _http.post(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: await _headers(),
       body: jsonEncode(body),
     );
     return _decode(response);
@@ -127,10 +236,28 @@ class IdentityToolkitClient {
 
   static String _errorMessage(Map<String, dynamic> json) {
     final error = json['error'];
-    if (error is Map && error['message'] is String) {
-      return error['message'] as String;
+    final raw = error is Map && error['message'] is String
+        ? error['message'] as String
+        : 'Sign-in failed';
+    if (raw.startsWith('WEAK_PASSWORD')) {
+      return 'Use a longer password (at least 8 characters).';
     }
-    return 'Sign-in failed';
+    switch (raw) {
+      case 'EMAIL_EXISTS':
+        return 'An account already exists for that email.';
+      case 'INVALID_EMAIL':
+        return 'Enter a valid email address.';
+      case 'INVALID_LOGIN_CREDENTIALS':
+      case 'EMAIL_NOT_FOUND':
+      case 'INVALID_PASSWORD':
+        return 'Email or password is incorrect.';
+      case 'TOO_MANY_ATTEMPTS_TRY_LATER':
+        return 'Too many attempts. Wait and try again.';
+      case 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN':
+        return 'Sign in again, then delete the account.';
+      default:
+        return raw;
+    }
   }
 
   static DateTime _expiry(String? expiresIn) {
@@ -147,6 +274,8 @@ class IdentityToolkitSession {
     required this.expiresAt,
     this.email,
     this.displayName,
+    this.emailVerified = true,
+    this.providerIds = const ['google.com'],
   });
 
   final String uid;
@@ -155,11 +284,15 @@ class IdentityToolkitSession {
   final DateTime expiresAt;
   final String? email;
   final String? displayName;
+  final bool emailVerified;
+  final List<String> providerIds;
 
   AuthUser get user => AuthUser(
         uid: uid,
         email: email,
         displayName: displayName,
+        emailVerified: emailVerified,
+        providerIds: providerIds,
       );
 
   bool get isExpired => !DateTime.now().toUtc().isBefore(expiresAt);
@@ -171,6 +304,8 @@ class IdentityToolkitSession {
     DateTime? expiresAt,
     String? email,
     String? displayName,
+    bool? emailVerified,
+    List<String>? providerIds,
   }) {
     return IdentityToolkitSession(
       uid: uid ?? this.uid,
@@ -179,6 +314,8 @@ class IdentityToolkitSession {
       expiresAt: expiresAt ?? this.expiresAt,
       email: email ?? this.email,
       displayName: displayName ?? this.displayName,
+      emailVerified: emailVerified ?? this.emailVerified,
+      providerIds: providerIds ?? this.providerIds,
     );
   }
 
@@ -196,6 +333,7 @@ class IdentityToolkitSession {
       expiresAt: IdentityToolkitClient._expiry(json['expiresIn'] as String?),
       email: json['email'] as String?,
       displayName: json['displayName'] as String?,
+      emailVerified: json['emailVerified'] as bool? ?? false,
     );
   }
 
@@ -206,9 +344,12 @@ class IdentityToolkitSession {
         'expiresAt': expiresAt.toIso8601String(),
         'email': email,
         'displayName': displayName,
+        'emailVerified': emailVerified,
+        'providerIds': providerIds,
       };
 
   factory IdentityToolkitSession.fromStored(Map<String, dynamic> json) {
+    final providers = json['providerIds'];
     return IdentityToolkitSession(
       uid: json['uid'] as String,
       idToken: json['idToken'] as String,
@@ -216,6 +357,10 @@ class IdentityToolkitSession {
       expiresAt: DateTime.parse(json['expiresAt'] as String).toUtc(),
       email: json['email'] as String?,
       displayName: json['displayName'] as String?,
+      emailVerified: json['emailVerified'] as bool? ?? true,
+      providerIds: providers is List
+          ? [for (final item in providers) item.toString()]
+          : const ['google.com'],
     );
   }
 }

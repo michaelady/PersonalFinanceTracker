@@ -296,7 +296,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     );
 
     if (ok == 'save') {
-      final amount = double.tryParse(amountController.text.trim()) ?? 0;
+      final amount = MoneyMath.parseUserAmount(amountController.text) ?? 0;
       if (isEditing) {
         await repo.upsertBudget(
           existing.copyWith(

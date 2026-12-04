@@ -73,9 +73,8 @@ class TransactionsScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => SheetInset(
-        child: _TransactionEditor(existing: existing),
-      ),
+      builder: (context) =>
+          SheetInset(child: _TransactionEditor(existing: existing)),
     );
   }
 
@@ -85,97 +84,106 @@ class TransactionsScreen extends StatelessWidget {
     final items = repo.visibleTransactions;
 
     return AppScaffoldBody(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Activity', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Tap any item to edit. Shared household spend and your private entries.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              onPressed: () => BillScanFlow.start(context),
-              icon: const Icon(Icons.document_scanner_outlined),
-              label: const Text('Scan bill'),
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Activity',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Tap any item to edit. Shared household spend and your private entries.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => BillScanFlow.start(context),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: const Text('Scan bill'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: items.isEmpty
-                ? Center(
-                    child: Text(
-                      'No activity yet.',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  )
-                : ListView.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final tx = items[index];
-                      final category = repo.categories
-                          .where((c) => c.id == tx.categoryId)
-                          .firstOrNull;
-                      final account = repo.accounts
-                          .where((a) => a.id == tx.accountId)
-                          .firstOrNull;
-                      final signed = tx.type == TransactionType.expense
-                          ? -tx.amount
-                          : tx.amount;
-                      final inMain = MoneyMath.toMain(
-                        amount: tx.amount,
-                        currencyCode: tx.currencyCode,
-                        mainCurrency: repo.settings.mainCurrency,
-                        rates: repo.rates,
-                        overrideRate: tx.exchangeRateToMain,
-                      );
-                      final signedMain = tx.type == TransactionType.expense
-                          ? -inMain
-                          : inMain;
-                      final foreign =
-                          tx.currencyCode != repo.settings.mainCurrency;
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(category?.name ?? 'Transfer'),
-                        subtitle: Text(
-                          [
-                            account?.name ?? 'Account',
-                            tx.currencyCode,
-                            if (tx.note.isNotEmpty) tx.note,
-                            if (tx.isRecurring)
-                              tx.recurringLabel ?? 'Recurring',
-                          ].join(' · '),
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            MoneyText(
-                              signed,
-                              currencyCode: tx.currencyCode,
-                              signed: true,
-                            ),
-                            if (foreign)
-                              MoneyText(
-                                signedMain,
-                                currencyCode: repo.settings.mainCurrency,
-                                signed: true,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              )
-                            else
-                              const SizedBox(height: 4),
-                            VisibilityChip(tx.visibility),
-                          ],
-                        ),
-                        onTap: () => showEditor(context, repo, existing: tx),
-                      );
-                    },
+          if (items.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Text(
+                  'No activity yet.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+            )
+          else
+            SliverList.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final tx = items[index];
+                final category = repo.categories
+                    .where((c) => c.id == tx.categoryId)
+                    .firstOrNull;
+                final account = repo.accounts
+                    .where((a) => a.id == tx.accountId)
+                    .firstOrNull;
+                final signed = tx.type == TransactionType.expense
+                    ? -tx.amount
+                    : tx.amount;
+                final inMain = MoneyMath.toMain(
+                  amount: tx.amount,
+                  currencyCode: tx.currencyCode,
+                  mainCurrency: repo.settings.mainCurrency,
+                  rates: repo.rates,
+                  overrideRate: tx.exchangeRateToMain,
+                );
+                final signedMain = tx.type == TransactionType.expense
+                    ? -inMain
+                    : inMain;
+                final foreign = tx.currencyCode != repo.settings.mainCurrency;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(category?.name ?? 'Transfer'),
+                  subtitle: Text(
+                    [
+                      account?.name ?? 'Account',
+                      tx.currencyCode,
+                      if (tx.note.isNotEmpty) tx.note,
+                      if (tx.isRecurring) tx.recurringLabel ?? 'Recurring',
+                    ].join(' · '),
                   ),
-          ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      MoneyText(
+                        signed,
+                        currencyCode: tx.currencyCode,
+                        signed: true,
+                      ),
+                      if (foreign)
+                        MoneyText(
+                          signedMain,
+                          currencyCode: repo.settings.mainCurrency,
+                          signed: true,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        )
+                      else
+                        const SizedBox(height: 4),
+                      VisibilityChip(tx.visibility),
+                    ],
+                  ),
+                  onTap: () => showEditor(context, repo, existing: tx),
+                );
+              },
+            ),
         ],
       ),
     );
@@ -218,11 +226,13 @@ class _TransactionEditorState extends State<_TransactionEditor> {
         : existing.type;
     _visibility = existing?.visibility ?? VisibilityScope.shared;
     final existingAccount = existing?.accountId;
-    _accountId = existingAccount != null &&
+    _accountId =
+        existingAccount != null &&
             repo.accounts.any((a) => a.id == existingAccount)
         ? existingAccount
         : repo.accounts.first.id;
-    _currency = existing?.currencyCode ??
+    _currency =
+        existing?.currencyCode ??
         repo.accounts
             .firstWhere(
               (a) => a.id == _accountId,
@@ -236,8 +246,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
         .toList();
     _categoryId = existing?.categoryId ?? (cats.isEmpty ? null : cats.first.id);
     _recurring = existing?.isRecurring ?? false;
-    _recurrencePeriod =
-        existing?.recurrencePeriod ?? RecurrencePeriod.monthly;
+    _recurrencePeriod = existing?.recurrencePeriod ?? RecurrencePeriod.monthly;
     _date = existing?.date ?? DateTime.now();
     _amount = TextEditingController(
       text: existing == null ? '' : existing.amount.toString(),
@@ -253,7 +262,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
   }
 
   String? _validateAmount(String raw) {
-    final amount = double.tryParse(raw.trim());
+    final amount = MoneyMath.parseUserAmount(raw);
     if (amount == null || amount <= 0) {
       return 'Enter an amount greater than 0';
     }
@@ -270,7 +279,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
       setState(() => _amountError = 'Choose an account and category');
       return;
     }
-    final amount = double.parse(_amount.text.trim());
+    final amount = MoneyMath.parseUserAmount(_amount.text)!;
 
     final note = _note.text.trim();
     String? createdId;
@@ -286,8 +295,9 @@ class _TransactionEditorState extends State<_TransactionEditor> {
           visibility: _visibility,
           note: note,
           isRecurring: _recurring,
-          recurringLabel:
-              _recurring ? (note.isEmpty ? 'Recurring' : note) : null,
+          recurringLabel: _recurring
+              ? (note.isEmpty ? 'Recurring' : note)
+              : null,
           recurrencePeriod: _recurrencePeriod,
         ),
       );
@@ -303,8 +313,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
         visibility: _visibility,
         note: note,
         isRecurring: _recurring,
-        recurringLabel:
-            _recurring ? (note.isEmpty ? 'Recurring' : note) : null,
+        recurringLabel: _recurring ? (note.isEmpty ? 'Recurring' : note) : null,
         recurrencePeriod: _recurrencePeriod,
       );
       await repo.addTransaction(created);
@@ -397,9 +406,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
                           value: code,
                           child: Text(
                             code,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   color: ZenthoColors.tealDeep,
                                   fontWeight: FontWeight.w700,
@@ -492,9 +499,9 @@ class _TransactionEditorState extends State<_TransactionEditor> {
             subtitle: Text(
               _type == TransactionType.income
                   ? 'Counted as assumed monthly income in Budgets predictions '
-                      'and Available to spend.'
+                        'and Available to spend.'
                   : 'Counted as an assumed monthly expense in Budgets '
-                      'predictions and Available to spend.',
+                        'predictions and Available to spend.',
             ),
             value: _recurring,
             activeColor: ZenthoColors.tealDeep,

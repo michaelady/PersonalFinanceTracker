@@ -114,6 +114,7 @@ void main() {
 
     expect(find.text('Enter Zentho'), findsNothing);
     expect(find.byType(AppShell), findsOneWidget);
+    expect(find.byKey(const Key('walkthrough-overlay')), findsNothing);
     expect(device2.settings.onboardingComplete, isTrue);
     expect(device2.accounts.single.name, 'Cloud Checking');
   });

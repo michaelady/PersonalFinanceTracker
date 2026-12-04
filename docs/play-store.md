@@ -4,7 +4,8 @@ Checklist for publishing the Android app. This is an operations guide, not legal
 
 **Do not commit keystores, `android/key.properties`, or Play / Firebase secrets.**
 
-Live web (also hosts the privacy placeholder): https://michaelady.github.io/PersonalFinanceTracker/
+Live app: https://michaelady.github.io/PersonalFinanceTracker/
+Privacy, deletion, and disclaimer: https://michaelady.github.io/zentho-site/
 
 ## Identity (do not change after the first upload)
 
@@ -13,7 +14,7 @@ Live web (also hosts the privacy placeholder): https://michaelady.github.io/Pers
 | App name (listing + launcher) | Zentho |
 | Dart package (`pubspec.yaml` `name`) | `zentho` |
 | Android `applicationId` / `namespace` | `com.zentho.zentho` |
-| Version | `pubspec.yaml` `version: 1.0.4+12` → Play `versionName` **1.0.4**, `versionCode` **12** |
+| Version | `pubspec.yaml` `version: 1.0.7+15`. People see **1.0.7** only (About). Play `versionCode` **15** stays internal and is not shown. |
 
 Play treats `applicationId` as the app’s identity. Changing it later creates a different app.
 
@@ -31,17 +32,24 @@ SDK targets (pinned in `android/app/build.gradle.kts`):
 
 Launcher / adaptive icons: `android/app/src/main/res/mipmap-*` plus `mipmap-anydpi-v26`. Brand source: `assets/branding/zentho_app_icon.png`.
 
-## 1. Upload keystore (local, never in git)
+## 1. Upload key (never in git)
 
-```bash
-keytool -genkey -v \
-  -keystore "$HOME/zentho-upload-keystore.jks" \
-  -storetype JKS \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -alias upload
-```
+The permanent upload key already exists. It is a **PKCS12** keystore, alias `zentho-upload`, RSA 2048.
 
-Copy `android/key.properties.example` to `android/key.properties` and set `storePassword`, `keyPassword`, `keyAlias`, and `storeFile` (absolute path). Keep the `.jks` and passwords in a password manager. If you lose the upload key, Play App Signing can still ship updates after you go through Play’s upload-key reset.
+Certificate SHA-256 (public; this is not a secret):
+
+`4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2`
+
+Add that fingerprint in both places:
+
+- Firebase console → Project settings → Your apps → Android `com.zentho.zentho` → SHA certificate fingerprints.
+- Play Console → Test and release → App integrity → App signing → upload key certificate.
+
+Also add the **Play app-signing** certificate SHA-256 in Firebase after Play App Signing is turned on. That key is different and stays with Play.
+
+GitHub Actions release builds read the keystore from repository secrets `ZENTHO_KEYSTORE_BASE64`, `ZENTHO_KEYSTORE_PASSWORD`, `ZENTHO_KEY_PASSWORD`, and `ZENTHO_KEY_ALIAS`. The workflow decodes the `.p12` under the runner temp directory (`scripts/ci-configure-android-signing.sh`). It is not committed and not uploaded as an artifact. If any secret is missing, Gradle signs with the debug key so the job still succeeds. Do not upload a debug-signed AAB to Play.
+
+For a local release build, copy `android/key.properties.example` to `android/key.properties` and point `storeFile` at your local copy of the `.p12`. Both that file and the keystore are gitignored. Keep the passwords in a password manager. If you lose the upload key, Play App Signing can still ship updates after Play’s upload-key reset.
 
 ## 2. Build the AAB
 
@@ -53,7 +61,7 @@ flutter build appbundle --release
 
 Output: `build/app/outputs/bundle/release/app-release.aab`
 
-Without `android/key.properties`, Gradle **debug-signs** the bundle so CI and local smoke builds work. **Do not upload a debug-signed AAB to Play.**
+Without `android/key.properties` (local) or the `ZENTHO_KEYSTORE_*` secrets (CI), Gradle **debug-signs** the bundle so smoke builds work. **Do not upload a debug-signed AAB to Play.**
 
 Play App Signing: in Play Console enable it (required for new apps). Play holds the app-signing key; you sign uploads with the upload keystore above.
 
@@ -64,29 +72,15 @@ Play App Signing: in Play Console enable it (required for new apps). Play holds 
 3. Accept declarations (US export, content guidelines, etc.).
 4. Dashboard → complete **App content** and **Store presence** until the first-release checklist is green.
 
-### Store listing (draft copy — edit to taste)
+### Store listing and graphics
 
-- **Short description** (80 chars max): `Household budgets, multi-currency, and investment foresight.`
-- **Full description**: Zentho is a personal finance tracker for households. Keep shared and private ledgers, convert currencies, set budgets and goals, import CSV, and follow stock/ETF holdings. Works offline on this device; optional Google sign-in syncs the same ledger through Firestore.
-- **App category**: typically **Finance**.
-- **Contact email**: required. Website: `https://michaelady.github.io/PersonalFinanceTracker/`
-- **Privacy policy URL** (required for this app): until you publish a real policy, the placeholder is `https://michaelady.github.io/PersonalFinanceTracker/privacy.html`. **Replace this URL after a real policy is finalized** (Settings in the app uses the same default; override with `--dart-define=PRIVACY_POLICY_URL=...`).
+Copy, console answers, and the prepared PNG files are in [`docs/play-listing/`](play-listing/listing.md). Do not reuse the older short description from this file. Contact email, privacy policy, and the deletion URL are in that listing. Data safety answers: [`docs/play-data-safety.md`](play-data-safety.md) and [`docs/play-listing/play-console.md`](play-listing/play-console.md).
 
-### Graphics
-
-| Asset | Size | Notes |
-| --- | --- | --- |
-| High-res icon | **512 × 512** PNG, 32-bit, no alpha | Can start from `assets/branding/zentho_app_icon.png` |
-| Feature graphic | **1024 × 500** PNG/JPG | Required. Teal/mint brand (`#0B6E6E`, `#E8F5F2`) |
-| Phone screenshots | **2–8** images, JPEG/PNG, **16:9 or 9:16**, each side **320–3840 px** | Capture Home, accounts, budget, investments, settings |
-| 7-inch / 10-inch tablet | optional; same aspect rules | Capture the desktop/rail layout on a wide window if you list tablets |
-| Promo video | optional YouTube URL | |
-
-Do not include Play badges or other stores’ marks on screenshots.
+Disclaimer URL: `https://michaelady.github.io/zentho-site/disclaimer.html`.
 
 ### Content rating
 
-Complete the IARC questionnaire. Zentho is a finance utility with no user-generated public social feed, no ads in-app as of this checklist. Answer truthfully if that changes.
+Complete the IARC questionnaire using [`docs/play-listing/play-console.md`](play-listing/play-console.md). Zentho is a finance utility with no ads. Household sharing is an invite link, not a public feed. Answer truthfully if that changes.
 
 ### Target audience
 
@@ -98,24 +92,17 @@ Likely **18+** (personal financial data). If you select under-18, COPPA / Famili
 - **Advertising ID**: Zentho does not use ads; declare **no advertising ID** unless a dependency adds it (Play will flag the merged manifest).
 - **Data safety**: fill from the table below. This is not a substitute for a privacy policy.
 
-## 4. Data safety (draft answers)
+## 4. Data safety
 
-Review in Play Console; these match the current codebase.
+Fill the form from [`docs/play-data-safety.md`](play-data-safety.md). Short version:
 
-| Data type | Collected? | Shared with other companies? | Purpose |
-| --- | --- | --- | --- |
-| Email (Google account) | Optional, if user signs in | Processed by Google (Firebase Auth) | App functionality (account) |
-| Name (Google display name) | Optional, if user signs in | Processed by Google | App functionality |
-| Financial info (user-entered transactions, accounts, budgets, holdings) | Yes, on device; also in Firestore if signed in | Not sold. Firestore is Google Cloud acting as processor for the operator | App functionality |
-| User-generated content in the ledger | Same as financial info | Same | App functionality |
-| Device or other IDs | Firebase / Google sign-in may use account identifiers | Google | App functionality |
-
-Also declare:
-
-- Data encrypted **in transit** (HTTPS; cleartext disabled).
-- Users can **delete** on-device data via Settings → Clear all data. Document how you delete the Firestore `users/{uid}` document if you offer account deletion (add that flow or a support email before claiming in-app deletion of cloud data).
+- Optional account (Google or email/password). Email verification is required before an email account syncs.
+- Financial data stays on device if the user never signs in. If they sign in, Firestore stores AES-GCM ciphertext under `users/{uid}` only. The passphrase is not uploaded and cannot be reset.
+- Encrypted in transit (HTTPS).
+- Delete account in the app, and `https://michaelady.github.io/zentho-site/delete-account.html` if they cannot open the app.
 - Android cloud backup of app data is **off**.
-- Optional quote API tokens stay on device and are not uploaded.
+- Optional quote API tokens stay on the device.
+- Bill scan on Android sends the photo to OCR.space. Web scan stays in the browser.
 
 Permissions (merged manifest — justify in Play if asked):
 
@@ -127,13 +114,16 @@ Permissions (merged manifest — justify in Play if asked):
 
 Photo/video library permissions are stripped so Play’s Photo and Video policy is not triggered; gallery uses the system picker.
 
-## 5. Firebase / Google sign-in (Android)
+## 5. Firebase / Google sign-in / App Check (Android)
 
-Package `com.zentho.zentho` currently talks to project `zentho-db83e` using the **web** client config (in-app browser OAuth on Android). For Play:
+Package `com.zentho.zentho` talks to the Firebase project in `lib/firebase_options.dart`. The Android app id and API key are filled in, so a device build can initialize the native Android Firebase app. **Play Integrity is not registered.** `playIntegrityRegistered` is false, so a release build does not activate it and a missing App Check token does not block the app. Web App Check uses reCAPTCHA Enterprise. Console enforcement stays off.
 
-1. Firebase console → add an **Android** app with package `com.zentho.zentho` if you want native Play services later (optional for the current web-OAuth path).
-2. Add **SHA-1 and SHA-256** of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity) so Google sign-in and any future native SDK keep working.
-3. Do not commit `google-services.json` secrets beyond the usual public client file if you add one.
+For Play:
+
+1. Follow [`docs/firebase-deploy.md`](firebase-deploy.md): Google and email/password auth, Firestore rules, web App Check with reCAPTCHA Enterprise, Android app registration.
+2. Add **SHA-1 and SHA-256** of the **upload** key and of the **Play app-signing** key (Play Console → Test and release → App integrity).
+3. Register Play Integrity in App Check, confirm a release build can mint a token, then set `playIntegrityRegistered` to true. Leave enforcement off until that token succeeds.
+4. Do not commit a service-account JSON. A `google-services.json` is unnecessary while the Dart config holds the public client fields.
 
 ## 6. Upload and test tracks
 
@@ -147,31 +137,32 @@ Do not use the sideload APKs in `android-dist/` for Play. Those are debug-key AP
 
 ## 7. CI
 
-`.github/workflows/build-android.yml` builds release APKs **and** an AAB on pull requests and `main` (debug-signed unless secrets are set).
+`.github/workflows/build-android.yml` builds release APKs **and** an AAB on pull requests and `main`. `.github/workflows/build-android-aab.yml` builds an AAB on version tags `v*` and on **workflow_dispatch**.
 
-`.github/workflows/build-android-aab.yml` builds an AAB on version tags `v*` (for example `v1.0.0`) and on **workflow_dispatch**. Optional repo secrets:
+Both call `scripts/ci-configure-android-signing.sh`. Repository secrets:
 
 | Secret | Purpose |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | Base64 of the `.jks` / `.keystore` |
-| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` |
-| `ANDROID_KEY_PASSWORD` | `keyPassword` |
-| `ANDROID_KEY_ALIAS` | usually `upload` |
+| `ZENTHO_KEYSTORE_BASE64` | Base64 of the PKCS12 upload keystore (`.p12`) |
+| `ZENTHO_KEYSTORE_PASSWORD` | Store password |
+| `ZENTHO_KEY_PASSWORD` | Key password |
+| `ZENTHO_KEY_ALIAS` | `zentho-upload` |
 
-If those secrets are missing, the job still produces a **debug-signed** AAB artifact for smoke tests — not for Play.
+The script writes the keystore and `key.properties` under `RUNNER_TEMP` and does not print the secrets. If any secret is missing (forks, or a pull request that cannot read secrets), the job still produces a **debug-signed** artifact for smoke tests — not for Play.
 
 ```bash
-# encode a keystore for the secret (local machine only)
-base64 -i "$HOME/zentho-upload-keystore.jks" | tr -d '\n'
+# encode the keystore for the secret (local machine only; do not commit the output)
+base64 -w0 "$HOME/zentho-upload.p12"
 ```
 
 ## Adrian still needs to fill in
 
-- [ ] Generate and back up the upload keystore; create `android/key.properties` locally
-- [ ] Confirm Play package id stays `com.zentho.zentho`
-- [ ] Finalize privacy policy (replace `web/privacy.html`) and set the Play listing URL
+- [ ] Register upload-key SHA-256 `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2` in Firebase and Play app signing. Do not commit the keystore.
+- [ ] Confirm Play package id stays `com.zentho.zentho` (shown version **1.0.7**; internal versionCode 15)
+- [ ] Paste https://michaelady.github.io/zentho-site/privacy.html and https://michaelady.github.io/zentho-site/delete-account.html into Play
 - [ ] Play developer account / contact email / physical address if Play asks
 - [ ] 512×512 icon, 1024×500 feature graphic, phone screenshots
 - [ ] Data safety + content rating + target audience in Console
-- [ ] Firebase SHA-1 / SHA-256 for the Play signing keys
+- [ ] Firebase SHA-1 / SHA-256 for the Play signing keys, then register Play Integrity and only then set `playIntegrityRegistered`. Leave App Check enforcement off until tokens succeed
+- [ ] `firebase deploy --only firestore:rules` after this ciphertext build is what users run
 - [ ] First AAB on Internal testing, then production

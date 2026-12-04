@@ -9,12 +9,16 @@ import 'data/auth/auth_service.dart';
 import 'data/auth/firebase_auth_service.dart';
 import 'data/auth/identity_toolkit_client.dart';
 import 'data/auth/rest_google_auth_service.dart';
+import 'data/auth/zentho_app_check.dart';
+import 'data/crypto/ledger_vault.dart';
+import 'data/persistence/encrypting_user_cloud_store.dart';
 import 'data/persistence/firestore_household_cloud_store.dart';
 import 'data/persistence/firestore_rest_client.dart';
+import 'data/persistence/firestore_rest_document_store.dart';
 import 'data/persistence/firestore_rest_household_cloud_store.dart';
-import 'data/persistence/firestore_rest_user_cloud_store.dart';
-import 'data/persistence/firestore_user_cloud_store.dart';
+import 'data/persistence/firestore_sdk_document_store.dart';
 import 'data/persistence/user_cloud_store.dart';
+import 'data/persistence/user_document_store.dart';
 import 'data/repositories/finance_repository.dart';
 import 'data/services/household_cloud_store.dart';
 import 'firebase_options.dart';
@@ -27,19 +31,44 @@ Future<void> main() async {
   AuthService auth = const SignedOutAuthService();
   UserCloudStore userCloud = const NoOpUserCloudStore();
   HouseholdCloudStore? householdCloud;
+  LedgerVault? ledgerVault;
   if (DefaultFirebaseOptions.isConfigured) {
     try {
-      if (kIsWeb) {
+      final useNativeSdk = kIsWeb ||
+          (defaultTargetPlatform == TargetPlatform.android &&
+              DefaultFirebaseOptions.isAndroidConfigured);
+      if (useNativeSdk) {
         await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
+          options: kIsWeb
+              ? DefaultFirebaseOptions.web
+              : DefaultFirebaseOptions.android,
         );
-        auth = FirebaseAuthService();
-        userCloud = FirestoreUserCloudStore();
+        await ZenthoAppCheck.activate();
+        auth = FirebaseAuthService(
+          androidGoogleIdToken: defaultTargetPlatform == TargetPlatform.android
+              ? AppGoogleIdTokenSource(
+                  navigatorKey: zenthoNavigatorKey,
+                  toolkit: IdentityToolkitClient(
+                    appCheckTokenProvider: ZenthoAppCheck.token,
+                  ),
+                )
+              : null,
+        );
+        final UserDocumentStore documents = FirestoreSdkDocumentStore();
+        ledgerVault = LedgerVault(documents: documents);
+        userCloud = EncryptingUserCloudStore(
+          documents: documents,
+          vault: ledgerVault,
+        );
         householdCloud = FirestoreHouseholdCloudStore();
       } else {
         // Native Firebase Auth rejects the web appId with INVALID_APP_ID.
-        // Identity Toolkit + Firestore REST talk to the same project/rules.
-        final toolkit = IdentityToolkitClient();
+        // Identity Toolkit + Firestore REST talk to the same project and rules.
+        // Play Integrity is not registered. App Check stays off on this path
+        // so a missing token does not block Identity Toolkit or Firestore.
+        final toolkit = IdentityToolkitClient(
+          appCheckTokenProvider: ZenthoAppCheck.token,
+        );
         final restAuth = RestGoogleAuthService(
           toolkit: toolkit,
           tokenSource: AppGoogleIdTokenSource(
@@ -48,15 +77,29 @@ Future<void> main() async {
           ),
         );
         await restAuth.restore();
-        final userDocs = FirestoreRestClient(tokenProvider: restAuth.idToken);
+        final userDocs = FirestoreRestClient(
+          tokenProvider: restAuth.idToken,
+          appCheckTokenProvider: ZenthoAppCheck.token,
+        );
+        final UserDocumentStore documents = FirestoreRestDocumentStore(userDocs);
+        ledgerVault = LedgerVault(documents: documents);
         auth = restAuth;
-        userCloud = FirestoreRestUserCloudStore(client: userDocs);
+        userCloud = EncryptingUserCloudStore(
+          documents: documents,
+          vault: ledgerVault,
+        );
         householdCloud = FirestoreRestHouseholdCloudStore(
-          client: FirestoreRestClient(),
+          client: FirestoreRestClient(
+            appCheckTokenProvider: ZenthoAppCheck.token,
+          ),
         );
       }
     } catch (e, st) {
       debugPrint('Firebase failed to initialize: $e\n$st');
+      auth = const SignedOutAuthService();
+      userCloud = const NoOpUserCloudStore();
+      householdCloud = null;
+      ledgerVault = null;
     }
   }
 
@@ -64,6 +107,7 @@ Future<void> main() async {
     auth: auth,
     userCloud: userCloud,
     householdCloud: householdCloud,
+    ledgerVault: ledgerVault,
   );
   runApp(
     ChangeNotifierProvider.value(

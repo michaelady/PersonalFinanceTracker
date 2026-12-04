@@ -8,8 +8,8 @@ import 'auth_service.dart';
 import 'identity_toolkit_client.dart';
 import 'rest_google_auth_service.dart';
 
-/// Native Google Sign-In when Play services allow it; on Android the web
-/// OAuth client inside an in-app browser (no SHA-1 / Android Firebase app).
+/// Google ID token for Identity Toolkit. Android uses GoogleSignIn with the
+/// Web client id as `serverClientId`, then the in-app browser if that fails.
 class AppGoogleIdTokenSource implements GoogleIdTokenSource {
   AppGoogleIdTokenSource({
     required this.navigatorKey,
@@ -24,14 +24,13 @@ class AppGoogleIdTokenSource implements GoogleIdTokenSource {
 
   @override
   Future<String> getIdToken() async {
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return _webViewIdToken();
-    }
     try {
       return await _pluginIdToken();
+    } on SignInException {
+      rethrow;
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
-        throw const SignInException('Google sign-in was cancelled');
+        throw SignInException(signInErrorMessage(e));
       }
       return _webViewIdToken();
     } catch (_) {
@@ -42,7 +41,8 @@ class AppGoogleIdTokenSource implements GoogleIdTokenSource {
   Future<String> _pluginIdToken() async {
     if (!_googleInitialized) {
       await _googleSignIn.initialize(
-        serverClientId: DefaultFirebaseOptions.googleWebClientId,
+        clientId: kIsWeb ? DefaultFirebaseOptions.googleServerClientId : null,
+        serverClientId: DefaultFirebaseOptions.googleServerClientId,
       );
       _googleInitialized = true;
     }
@@ -55,6 +55,9 @@ class AppGoogleIdTokenSource implements GoogleIdTokenSource {
     }
     return idToken;
   }
+
+  /// In-app browser using the Web OAuth client. Does not call GoogleSignIn.
+  Future<String> getBrowserIdToken() => _webViewIdToken();
 
   Future<String> _webViewIdToken() async {
     if (navigatorKey.currentState == null) {

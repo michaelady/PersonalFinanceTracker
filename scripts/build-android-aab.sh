@@ -13,7 +13,7 @@ if [[ ! -f android/key.properties ]]; then
 fi
 
 flutter pub get
-flutter build appbundle --release
+flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/appbundle
 
 out="build/app/outputs/bundle/release/app-release.aab"
 echo "AAB written to $out"

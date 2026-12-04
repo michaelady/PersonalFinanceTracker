@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Zentho brand palette — light modern teal finance aesthetic.
 abstract final class ZenthoColors {

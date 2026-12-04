@@ -40,7 +40,7 @@ class FinanceRepository extends ChangeNotifier {
         _injectedQuoteClient = quoteClient,
         _auth = auth ?? const SignedOutAuthService(),
         _userCloud = userCloud ?? const NoOpUserCloudStore(),
-        _ledgerVault = ledgerVault,
+        _ledgerVault = ledgerVault, // ignore: prefer_initializing_formals
         _householdSealer = householdSealer ?? HouseholdSealer() {
     _authSub = _auth.authStateChanges().listen((_) {
       notifyListeners();

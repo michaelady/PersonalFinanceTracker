@@ -12,15 +12,21 @@ import '../fakes/fake_auth_service.dart';
 import '../fakes/memory_user_cloud_store.dart';
 
 void main() {
-  test('shown version is the pubspec versionName and hides the build number', () {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
-    final raw = RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec)!.group(1)!;
-    final name = raw.split('+').first;
-    expect(name, '1.0.7');
-    expect(ZenthoVersion.display, name);
-    expect(ZenthoVersion.display.contains('+'), isFalse);
-    expect(ZenthoVersion.display.contains('13'), isFalse);
-  });
+  test(
+    'shown version is the pubspec versionName and hides the build number',
+    () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final raw = RegExp(
+        r'^version:\s*(\S+)',
+        multiLine: true,
+      ).firstMatch(pubspec)!.group(1)!;
+      final name = raw.split('+').first;
+      expect(name, '1.0.8');
+      expect(ZenthoVersion.display, name);
+      expect(ZenthoVersion.display.contains('+'), isFalse);
+      expect(ZenthoVersion.display.contains('16'), isFalse);
+    },
+  );
 
   test('sign-up rejects an empty email before contacting auth', () {
     final repo = FinanceRepository(
@@ -58,9 +64,57 @@ void main() {
     );
     expect(
       signInErrorMessage(
-        PlatformException(code: 'sign_in_failed', message: '10: DEVELOPER_ERROR'),
+        const GoogleSignInException(
+          code: GoogleSignInExceptionCode.canceled,
+          description: '[16] Account reauth failed.',
+        ),
+      ),
+      'GoogleSignIn:canceled: [16] Account reauth failed.',
+    );
+    expect(
+      signInErrorMessage(
+        PlatformException(
+          code: 'sign_in_failed',
+          message: '10: DEVELOPER_ERROR',
+        ),
       ),
       'sign_in_failed: 10: DEVELOPER_ERROR',
+    );
+  });
+
+  test('Play reauth is not treated as the person cancelling', () {
+    expect(
+      googleSignInIsUserCancel(
+        const GoogleSignInException(
+          code: GoogleSignInExceptionCode.canceled,
+          description: '[16] Account reauth failed.',
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      googleSignInIsUserCancel(
+        const GoogleSignInException(
+          code: GoogleSignInExceptionCode.canceled,
+          description: '[16] Cancelled by user.',
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      googleSignInIsUserCancel(
+        const GoogleSignInException(code: GoogleSignInExceptionCode.canceled),
+      ),
+      isTrue,
+    );
+    expect(
+      googleSignInIsUserCancel(
+        const GoogleSignInException(
+          code: GoogleSignInExceptionCode.unknownError,
+          description: '[16] Account reauth failed.',
+        ),
+      ),
+      isFalse,
     );
   });
 }

@@ -83,12 +83,12 @@ abstract final class DefaultFirebaseOptions {
   }
 
   static FirebaseOptions get android => FirebaseOptions(
-        apiKey: androidApiKey,
-        appId: androidAppId,
-        messagingSenderId: web.messagingSenderId,
-        projectId: web.projectId,
-        storageBucket: web.storageBucket,
-      );
+    apiKey: androidApiKey,
+    appId: androidAppId,
+    messagingSenderId: web.messagingSenderId,
+    projectId: web.projectId,
+    storageBucket: web.storageBucket,
+  );
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyCZel_O8VXFdC_wuJoDXH1nDAiUEel9lho',
@@ -109,8 +109,10 @@ abstract final class DefaultFirebaseOptions {
   static const String googleWebClientId = googleServerClientId;
 
   /// Android OAuth client (`client_type` 1) for `com.zentho.zentho` and the
-  /// upload-key SHA-1. Created by Firebase when the fingerprints were added.
-  /// Not used as `serverClientId`.
+  /// upload-key SHA-1 only. Play App Signing uses a different certificate, so
+  /// this client does not authorize installs from the Play Store. Not used as
+  /// `serverClientId`. Add the App signing key SHA-1 in Firebase to create
+  /// the matching client. Do not replace this id.
   static const String googleAndroidClientId =
       '1086631824200-ofcllmtsta2khgskt1fgne4mc0m46r2n.apps.googleusercontent.com';
 

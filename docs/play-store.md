@@ -14,7 +14,7 @@ Privacy, deletion, and disclaimer: https://michaelady.github.io/zentho-site/
 | App name (listing + launcher) | Zentho |
 | Dart package (`pubspec.yaml` `name`) | `zentho` |
 | Android `applicationId` / `namespace` | `com.zentho.zentho` |
-| Version | `pubspec.yaml` `version: 1.0.7+15`. People see **1.0.7** only (About). Play `versionCode` **15** stays internal and is not shown. |
+| Version | `pubspec.yaml` `version: 1.0.8+16`. People see **1.0.8** only (About). Play `versionCode` **16** stays internal and is not shown. |
 
 Play treats `applicationId` as the app’s identity. Changing it later creates a different app.
 
@@ -45,7 +45,7 @@ Add that fingerprint in both places:
 - Firebase console → Project settings → Your apps → Android `com.zentho.zentho` → SHA certificate fingerprints.
 - Play Console → Test and release → App integrity → App signing → upload key certificate.
 
-Also add the **Play app-signing** certificate SHA-256 in Firebase after Play App Signing is turned on. That key is different and stays with Play.
+Also add the **Play App signing key certificate** SHA-1 and SHA-256 in Firebase after Play App Signing is turned on. Play Console → Test and release → App integrity → App signing key certificate. That key is different from the upload key above and is not in this repo. If App integrity lists a deployment certificate, add that SHA-1 and SHA-256 too. Native Google sign-in on a Play install fails with `[16] Account reauth failed` until the certificate that actually signed the installed app is registered.
 
 GitHub Actions release builds read the keystore from repository secrets `ZENTHO_KEYSTORE_BASE64`, `ZENTHO_KEYSTORE_PASSWORD`, `ZENTHO_KEY_PASSWORD`, and `ZENTHO_KEY_ALIAS`. The workflow decodes the `.p12` under the runner temp directory (`scripts/ci-configure-android-signing.sh`). It is not committed and not uploaded as an artifact. If any secret is missing, Gradle signs with the debug key so the job still succeeds. Do not upload a debug-signed AAB to Play.
 
@@ -158,7 +158,7 @@ base64 -w0 "$HOME/zentho-upload.p12"
 ## Adrian still needs to fill in
 
 - [ ] Register upload-key SHA-256 `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2` in Firebase and Play app signing. Do not commit the keystore.
-- [ ] Confirm Play package id stays `com.zentho.zentho` (shown version **1.0.7**; internal versionCode 15)
+- [ ] Confirm Play package id stays `com.zentho.zentho` (shown version **1.0.8**; internal versionCode 16)
 - [ ] Paste https://michaelady.github.io/zentho-site/privacy.html and https://michaelady.github.io/zentho-site/delete-account.html into Play
 - [ ] Play developer account / contact email / physical address if Play asks
 - [ ] 512×512 icon, 1024×500 feature graphic, phone screenshots

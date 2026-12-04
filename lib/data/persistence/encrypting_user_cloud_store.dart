@@ -14,8 +14,8 @@ class EncryptingUserCloudStore implements UserCloudStore {
   EncryptingUserCloudStore({
     required UserDocumentStore documents,
     required LedgerVault vault,
-  })  : _documents = documents,
-        _vault = vault;
+  }) : _documents = documents, // ignore: prefer_initializing_formals
+       _vault = vault; // ignore: prefer_initializing_formals
 
   final UserDocumentStore _documents;
   final LedgerVault _vault;

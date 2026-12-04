@@ -2,7 +2,7 @@
 
 Draft for Play Console → Grow → Store presence → Main store listing. Default language: **English (United States)** or **English (United Kingdom)**. This file is the only locale. Do not add other languages until the copy is translated.
 
-Package name: `com.zentho.zentho`. Shown version of this branch: **1.0.7**. This listing does not change the app.
+Package name: `com.zentho.zentho`. Shown version of this branch: **1.0.8**. This listing does not change the app.
 
 | Field | Text | Limit | Count |
 | --- | --- | --- | --- |

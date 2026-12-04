@@ -82,6 +82,8 @@ android {
         }
     }
 
+    val androidOptimizeRules = getDefaultProguardFile("proguard-android-optimize.txt")
+
     buildTypes {
         release {
             // Upload-key signing when ZENTHO_KEY_PROPERTIES or android/key.properties
@@ -95,8 +97,18 @@ android {
                     signingConfigs.getByName("debug")
                 }
             isDebuggable = false
-            isMinifyEnabled = false
+            // R8 writes mapping.txt and AGP packs it into the AAB as
+            // BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map.
+            // The Flutter plugin also registers its rules when shrink is on.
+            // Resource shrinking stays off so Flutter assets are not stripped.
+            isMinifyEnabled = true
             isShrinkResources = false
+            proguardFiles(androidOptimizeRules, "proguard-rules.pro")
+            // Native symbol tables for Play Console, extracted from the .so
+            // files. The shipped libraries stay stripped.
+            ndk {
+                debugSymbolLevel = "FULL"
+            }
         }
     }
 }

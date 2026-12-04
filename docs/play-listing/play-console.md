@@ -133,11 +133,11 @@ If Play asks about `READ_MEDIA_IMAGES` or similar, the manifest strips those. Do
 
 ## Target API, AAB, and Play App Signing
 
-`android/app/build.gradle.kts` sets `compileSdk` and `targetSdk` to at least **36**. `minSdk` is the Flutter stable default (API 24 on the toolchain this branch uses). `versionName` is **1.0.7**. `versionCode` is **15** in `pubspec.yaml` (`1.0.7+15`). Split APKs add an ABI prefix; the AAB uses the pubspec versionCode.
+`android/app/build.gradle.kts` sets `compileSdk` and `targetSdk` to at least **36**. `minSdk` is the Flutter stable default (API 24 on the toolchain this branch uses). `versionName` is **1.0.8**. `versionCode` is **16** in `pubspec.yaml` (`1.0.8+16`). Split APKs add an ABI prefix; the AAB uses the pubspec versionCode. Release builds run R8, and the AAB contains the deobfuscation file. Dart symbols and `mapping.txt` are also CI artifacts.
 
 CI (`.github/workflows/build-android.yml`) already builds the bundle:
 
-1. Open a green **Build Android APK** run on this branch. The job also runs `flutter build appbundle --release`.
+1. Open a green **Build Android APK** run on this branch. The job also runs `flutter build appbundle --release --obfuscate --split-debug-info`.
 2. In the log for **Configure release signing**, confirm it used the upload key, not the debug key. A debug-signed AAB must not be uploaded.
 3. Download the artifact `zentho-android-aab` (`app-release.aab`).
 
@@ -155,7 +155,7 @@ Upload certificate SHA-256 (public):
 
 `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2`
 
-After Play App Signing is on, copy **Play's app-signing certificate** SHA-256 into Firebase → Project settings → Android app `com.zentho.zentho`. That fingerprint is not the upload fingerprint. Google sign-in on devices that install from Play needs the Play certificate registered. Keep the upload fingerprint there as well.
+After Play App Signing is on, copy **both SHA-1 and SHA-256** of Play's **App signing key certificate** into Firebase → Project settings → Android app `com.zentho.zentho` (`1:1086631824200:android:db83e83a1a4a330153c17d`). Play Console → Test and release → App integrity → App signing key certificate. Those fingerprints are not the upload fingerprint and are not stored in this repo. If the page shows a deployment certificate, add that SHA-1 and SHA-256 as well. Google sign-in on devices that install from Play checks the Play certificate, not the upload key. Keep the upload fingerprint there as well.
 
 ## Testing tracks
 

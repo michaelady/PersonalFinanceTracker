@@ -77,6 +77,25 @@ class SignInException implements Exception {
   String toString() => message;
 }
 
+/// google_sign_in 7 uses [GoogleSignInExceptionCode.canceled] both when the
+/// person closes the account sheet and when Credential Manager cannot
+/// reauthenticate the Play-signed app (`[16] Account reauth failed`).
+bool googleSignInIsUserCancel(GoogleSignInException error) {
+  if (error.code != GoogleSignInExceptionCode.canceled) return false;
+  final detail = (error.description ?? '').toLowerCase();
+  if (detail.contains('reauth')) return false;
+  return true;
+}
+
+/// Shown when native Google sign-in fails because the installed certificate
+/// is not on the Android OAuth client, and the browser fallback also fails.
+const String playAppSigningCertificateHint =
+    'This Play install is signed by Google Play App Signing, not the upload '
+    'key. In Firebase, open Project settings, Android app com.zentho.zentho, '
+    'and add the App signing key certificate SHA-1 and SHA-256 from Play '
+    'Console, Test and release, App integrity. Then try Sign in with Google '
+    'again.';
+
 String signInErrorMessage(Object error) {
   if (error is SignInException) return error.message;
   if (error is FirebaseAuthException) {
@@ -122,15 +141,13 @@ class SignedOutAuthService implements AuthService {
   Future<AuthUser> signUpWithEmail({
     required String email,
     required String password,
-  }) =>
-      _unavailable();
+  }) => _unavailable();
 
   @override
   Future<AuthUser> signInWithEmail({
     required String email,
     required String password,
-  }) =>
-      _unavailable();
+  }) => _unavailable();
 
   @override
   Future<void> sendEmailVerification() => _unavailable();

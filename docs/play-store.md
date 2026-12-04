@@ -45,7 +45,7 @@ Add that fingerprint in both places:
 - Firebase console → Project settings → Your apps → Android `com.zentho.zentho` → SHA certificate fingerprints.
 - Play Console → Test and release → App integrity → App signing → upload key certificate.
 
-Also add the **Play app-signing** certificate SHA-256 in Firebase after Play App Signing is turned on. That key is different and stays with Play.
+Also add the **Play App signing key certificate** SHA-1 and SHA-256 in Firebase after Play App Signing is turned on. Play Console → Test and release → App integrity → App signing key certificate. That key is different from the upload key above and is not in this repo. If App integrity lists a deployment certificate, add that SHA-1 and SHA-256 too. Native Google sign-in on a Play install fails with `[16] Account reauth failed` until the certificate that actually signed the installed app is registered.
 
 GitHub Actions release builds read the keystore from repository secrets `ZENTHO_KEYSTORE_BASE64`, `ZENTHO_KEYSTORE_PASSWORD`, `ZENTHO_KEY_PASSWORD`, and `ZENTHO_KEY_ALIAS`. The workflow decodes the `.p12` under the runner temp directory (`scripts/ci-configure-android-signing.sh`). It is not committed and not uploaded as an artifact. If any secret is missing, Gradle signs with the debug key so the job still succeeds. Do not upload a debug-signed AAB to Play.
 

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'zentho_colors.dart';
 
@@ -21,8 +21,17 @@ abstract final class ZenthoTheme {
       scaffoldBackgroundColor: ZenthoColors.creamMist,
     );
 
-    final display = GoogleFonts.frauncesTextTheme(base.textTheme);
-    final body = GoogleFonts.dmSansTextTheme(base.textTheme);
+    // google_fonts still returns the deprecated framework TextTheme, which is
+    // a different type from material_ui's TextTheme. Apply each face to the
+    // material_ui styles instead.
+    final display = _withFace(
+      base.textTheme,
+      (style) => GoogleFonts.fraunces(textStyle: style),
+    );
+    final body = _withFace(
+      base.textTheme,
+      (style) => GoogleFonts.dmSans(textStyle: style),
+    );
 
     return base.copyWith(
       textTheme: body.copyWith(
@@ -83,7 +92,9 @@ abstract final class ZenthoTheme {
           backgroundColor: ZenthoColors.tealDeep,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -117,7 +128,34 @@ abstract final class ZenthoTheme {
           body.labelMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: ZenthoColors.line, thickness: 1),
+      dividerTheme: const DividerThemeData(
+        color: ZenthoColors.line,
+        thickness: 1,
+      ),
+    );
+  }
+
+  static TextTheme _withFace(
+    TextTheme theme,
+    TextStyle Function(TextStyle? style) face,
+  ) {
+    TextStyle? map(TextStyle? style) => style == null ? null : face(style);
+    return TextTheme(
+      displayLarge: map(theme.displayLarge),
+      displayMedium: map(theme.displayMedium),
+      displaySmall: map(theme.displaySmall),
+      headlineLarge: map(theme.headlineLarge),
+      headlineMedium: map(theme.headlineMedium),
+      headlineSmall: map(theme.headlineSmall),
+      titleLarge: map(theme.titleLarge),
+      titleMedium: map(theme.titleMedium),
+      titleSmall: map(theme.titleSmall),
+      bodyLarge: map(theme.bodyLarge),
+      bodyMedium: map(theme.bodyMedium),
+      bodySmall: map(theme.bodySmall),
+      labelLarge: map(theme.labelLarge),
+      labelMedium: map(theme.labelMedium),
+      labelSmall: map(theme.labelSmall),
     );
   }
 }

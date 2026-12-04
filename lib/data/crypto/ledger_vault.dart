@@ -9,7 +9,7 @@ class LedgerVault {
   LedgerVault({
     required UserDocumentStore documents,
     VaultCrypto? crypto,
-  })  : _documents = documents,
+  })  : _documents = documents, // ignore: prefer_initializing_formals
         crypto = crypto ?? VaultCrypto();
 
   final UserDocumentStore _documents;

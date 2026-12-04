@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'data/repositories/finance_repository.dart';
@@ -22,6 +22,11 @@ class ZenthoApp extends StatelessWidget {
         navigatorKey: navigatorKey,
         debugShowCheckedModeBanner: false,
         theme: ZenthoTheme.light(),
+        builder: (context, child) {
+          // fl_chart and other plugins still read the framework Theme.
+          // ignore: deprecated_member_use
+          return MaterialUiCompatibilityBridge(child: child!);
+        },
         home: Consumer<FinanceRepository>(
           builder: (context, repo, _) {
             if (repo.loading) {

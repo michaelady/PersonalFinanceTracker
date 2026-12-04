@@ -38,20 +38,23 @@ String firebaseAuthErrorMessage(FirebaseAuthException error) {
 /// Firebase web app's Google provider (the same Web client id). Android
 /// calls [GoogleSignIn.initialize] with [DefaultFirebaseOptions.googleServerClientId]
 /// as `serverClientId`, then exchanges the Google ID token with Firebase Auth.
-/// [androidGoogleIdToken] is only a browser fallback if the plugin fails.
+/// [androidGoogleIdToken] is the in-app browser fallback when the plugin fails
+/// for a reason other than the person closing the sheet. Credential Manager
+/// reports a missing Play App Signing certificate as canceled with
+/// `[16] Account reauth failed`; that case uses the browser too.
 class FirebaseAuthService implements AuthService {
   FirebaseAuthService({
     FirebaseAuth? auth,
     GoogleSignIn? googleSignIn,
     this.androidGoogleIdToken,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
 
   final FirebaseAuth _auth;
   final GoogleSignIn _googleSignIn;
 
-  /// Android Google ID token from the web OAuth client. When set, Android
-  /// does not call the native Google Sign-In plugin.
+  /// In-app browser that uses the Web OAuth client. Native sign-in still runs
+  /// first. This is the fallback when that plugin cannot finish.
   final AppGoogleIdTokenSource? androidGoogleIdToken;
   var _googleInitialized = false;
 
@@ -62,8 +65,7 @@ class FirebaseAuthService implements AuthService {
   AuthUser? get currentUser => _map(_auth.currentUser);
 
   @override
-  Stream<AuthUser?> authStateChanges() =>
-      _auth.authStateChanges().map(_map);
+  Stream<AuthUser?> authStateChanges() => _auth.authStateChanges().map(_map);
 
   @override
   Future<AuthUser> signInWithGoogle() async {
@@ -179,15 +181,58 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
+  Future<void> _ensureGoogleInitialized() async {
+    if (_googleInitialized) return;
+    await _googleSignIn.initialize(
+      clientId: kIsWeb ? DefaultFirebaseOptions.googleServerClientId : null,
+      serverClientId: DefaultFirebaseOptions.googleServerClientId,
+    );
+    _googleInitialized = true;
+  }
+
+  /// Clears Credential Manager's account session. A later [authenticate] then
+  /// starts a new sign-in instead of the AccountReauth path that returns
+  /// `[16] Account reauth failed` after a previous attempt.
+  Future<void> _clearGoogleSignIn() async {
+    try {
+      await _ensureGoogleInitialized();
+      await _googleSignIn.signOut();
+    } catch (_) {
+      // Plugin may be missing on desktop.
+    }
+  }
+
+  Future<UserCredential> _browserFallback(Object original) async {
+    final browser = androidGoogleIdToken;
+    if (browser == null || defaultTargetPlatform != TargetPlatform.android) {
+      throw SignInException(signInErrorMessage(original));
+    }
+    await _clearGoogleSignIn();
+    try {
+      return await _signInWithGoogleIdToken(await browser.getBrowserIdToken());
+    } on SignInException catch (fallback) {
+      if (fallback.message == 'Google sign-in was cancelled') rethrow;
+      throw SignInException(_fallbackMessage(original, fallback));
+    } catch (fallback) {
+      throw SignInException(_fallbackMessage(original, fallback));
+    }
+  }
+
+  String _fallbackMessage(Object original, Object fallback) {
+    final native = signInErrorMessage(original);
+    final browser = signInErrorMessage(fallback);
+    final hint =
+        original is GoogleSignInException &&
+            !googleSignInIsUserCancel(original) &&
+            (original.description ?? '').toLowerCase().contains('reauth')
+        ? '$playAppSigningCertificateHint '
+        : '';
+    return '$hint$native (browser fallback: $browser)';
+  }
+
   Future<UserCredential> _signInNative(GoogleAuthProvider provider) async {
     try {
-      if (!_googleInitialized) {
-        await _googleSignIn.initialize(
-          clientId: kIsWeb ? DefaultFirebaseOptions.googleServerClientId : null,
-          serverClientId: DefaultFirebaseOptions.googleServerClientId,
-        );
-        _googleInitialized = true;
-      }
+      await _ensureGoogleInitialized();
       final account = await _googleSignIn.authenticate(
         scopeHint: const ['email'],
       );
@@ -202,32 +247,14 @@ class FirebaseAuthService implements AuthService {
     } on SignInException {
       rethrow;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled ||
-          androidGoogleIdToken == null ||
-          defaultTargetPlatform != TargetPlatform.android) {
-        throw SignInException(signInErrorMessage(e));
+      if (googleSignInIsUserCancel(e)) {
+        throw const SignInException('Google sign-in was cancelled');
       }
-      try {
-        return await _signInWithGoogleIdToken(
-          await androidGoogleIdToken!.getBrowserIdToken(),
-        );
-      } catch (fallback) {
-        throw SignInException(
-          '${signInErrorMessage(e)} (browser fallback: ${signInErrorMessage(fallback)})',
-        );
-      }
+      return _browserFallback(e);
     } catch (e) {
       if (defaultTargetPlatform == TargetPlatform.android &&
           androidGoogleIdToken != null) {
-        try {
-          return await _signInWithGoogleIdToken(
-            await androidGoogleIdToken!.getBrowserIdToken(),
-          );
-        } catch (fallback) {
-          throw SignInException(
-            '${signInErrorMessage(e)} (browser fallback: ${signInErrorMessage(fallback)})',
-          );
-        }
+        return _browserFallback(e);
       }
       if (defaultTargetPlatform == TargetPlatform.android) {
         throw SignInException(signInErrorMessage(e));
@@ -258,11 +285,7 @@ class FirebaseAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     if (!kIsWeb) {
-      try {
-        await _googleSignIn.signOut();
-      } catch (_) {
-        // Plugin may be missing on Windows.
-      }
+      await _clearGoogleSignIn();
     }
     await _auth.signOut();
   }

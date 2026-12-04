@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../features/auth/google_oauth_web_view.dart';
@@ -29,9 +29,10 @@ class AppGoogleIdTokenSource implements GoogleIdTokenSource {
     } on SignInException {
       rethrow;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
-        throw SignInException(signInErrorMessage(e));
+      if (googleSignInIsUserCancel(e)) {
+        throw const SignInException('Google sign-in was cancelled');
       }
+      await _clearGoogleSignIn();
       return _webViewIdToken();
     } catch (_) {
       return _webViewIdToken();
@@ -61,12 +62,16 @@ class AppGoogleIdTokenSource implements GoogleIdTokenSource {
 
   Future<String> _webViewIdToken() async {
     if (navigatorKey.currentState == null) {
-      throw const SignInException('Google sign-in is not ready yet. Try again.');
+      throw const SignInException(
+        'Google sign-in is not ready yet. Try again.',
+      );
     }
     final authUri = _toolkit.buildGoogleAuthorizationUrl();
     final context = navigatorKey.currentContext;
     if (context == null || !context.mounted) {
-      throw const SignInException('Google sign-in is not ready yet. Try again.');
+      throw const SignInException(
+        'Google sign-in is not ready yet. Try again.',
+      );
     }
     final outcome = await GoogleOauthWebView.open(context, authUri: authUri);
     if (outcome == null || outcome.cancelled) {
@@ -77,20 +82,26 @@ class AppGoogleIdTokenSource implements GoogleIdTokenSource {
     }
     final token = outcome.idToken;
     if (token == null || token.isEmpty) {
-      throw const SignInException(
-        'Google sign-in did not finish. Try again.',
-      );
+      throw const SignInException('Google sign-in did not finish. Try again.');
     }
     return token;
   }
 
-  @override
-  Future<void> signOut() async {
-    if (!_googleInitialized) return;
+  Future<void> _clearGoogleSignIn() async {
     try {
+      if (!_googleInitialized) {
+        await _googleSignIn.initialize(
+          clientId: kIsWeb ? DefaultFirebaseOptions.googleServerClientId : null,
+          serverClientId: DefaultFirebaseOptions.googleServerClientId,
+        );
+        _googleInitialized = true;
+      }
       await _googleSignIn.signOut();
     } catch (_) {
       // Plugin may be missing on desktop.
     }
   }
+
+  @override
+  Future<void> signOut() => _clearGoogleSignIn();
 }

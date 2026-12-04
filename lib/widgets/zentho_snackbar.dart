@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lifetime of a snackbar that offers Undo.
 const Duration undoSnackBarDuration = Duration(seconds: 30);

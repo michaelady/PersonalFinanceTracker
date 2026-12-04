@@ -26,7 +26,10 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pin the stable release. An unpinned `stable` channel picked up
+          # 3.50.1 and failed `flutter analyze` on the material.dart deprecation.
           channel: stable
+          flutter-version: '3.50.1'
           cache: true
 
       - name: Install dependencies

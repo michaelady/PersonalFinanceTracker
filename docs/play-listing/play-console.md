@@ -155,7 +155,7 @@ Upload certificate SHA-256 (public):
 
 `4D:12:72:92:3B:14:7F:3B:CA:6D:26:8F:CD:BB:FF:FC:C1:96:7D:CC:F5:0E:82:5F:1B:03:F6:26:6F:17:43:A2`
 
-After Play App Signing is on, copy **Play's app-signing certificate** SHA-256 into Firebase → Project settings → Android app `com.zentho.zentho`. That fingerprint is not the upload fingerprint. Google sign-in on devices that install from Play needs the Play certificate registered. Keep the upload fingerprint there as well.
+After Play App Signing is on, copy **both SHA-1 and SHA-256** of Play's **App signing key certificate** into Firebase → Project settings → Android app `com.zentho.zentho` (`1:1086631824200:android:db83e83a1a4a330153c17d`). Play Console → Test and release → App integrity → App signing key certificate. Those fingerprints are not the upload fingerprint and are not stored in this repo. If the page shows a deployment certificate, add that SHA-1 and SHA-256 as well. Google sign-in on devices that install from Play checks the Play certificate, not the upload key. Keep the upload fingerprint there as well.
 
 ## Testing tracks
 

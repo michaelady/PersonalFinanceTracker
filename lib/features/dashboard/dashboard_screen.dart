@@ -19,23 +19,11 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<FinanceRepository>();
-    final available = repo.availableToSpend();
     final currency = repo.settings.mainCurrency;
-    final month = MoneyMath.monthKey(DateTime.now());
-    final income = MoneyMath.incomeInMonthMain(
-      transactions: repo.visibleTransactions,
-      monthKeyValue: month,
-      mainCurrency: currency,
-      rates: repo.rates,
-      includeExpectedRecurring: true,
-    );
-    final expense = MoneyMath.expenseInMonthMain(
-      transactions: repo.visibleTransactions,
-      monthKeyValue: month,
-      mainCurrency: currency,
-      rates: repo.rates,
-      includeExpectedRecurring: true,
-    );
+    final cash = repo.monthCashflow();
+    final available = cash.net;
+    final income = cash.income;
+    final expense = cash.expenses;
     // One series per recurring item (salary, rent…), not every booked row.
     final recurring =
         MoneyMath.latestRecurringTemplates(repo.visibleTransactions);
@@ -51,7 +39,12 @@ class DashboardScreen extends StatelessWidget {
             ).textTheme.titleMedium?.copyWith(color: ZenthoColors.inkMuted),
           ),
           const SizedBox(height: 6),
-          MoneyText(available, currencyCode: currency, emphasize: true),
+          MoneyText(
+            available,
+            key: const Key('home-available'),
+            currencyCode: currency,
+            emphasize: true,
+          ),
           const SizedBox(height: 8),
           Text(
             'This month’s calm number — income minus expenses, including '

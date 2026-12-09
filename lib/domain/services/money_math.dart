@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models/models.dart';
+import 'month_cashflow.dart';
 import 'supported_currencies.dart';
 
 /// Pure finance calculations — unit-tested, no Flutter dependencies.
@@ -390,17 +391,14 @@ abstract final class MoneyMath {
     return extra;
   }
 
-  /// Hybrid available-to-spend for the month.
+  /// This month's cash net. Home's "Available to spend" and Budgets'
+  /// "Projected monthly net" both call [MonthCashflow.compute].
   ///
-  /// Intended envelope view:
-  ///   remaining budgets + unallocated income − unbudgeted spending
-  /// which simplifies to income − expenses (overspend is counted once).
-  ///
-  /// Income/expenses include expected recurring items for the month when the
-  /// last booking is in another month (e.g. July salary still counts in August).
-  ///
-  /// Earlier builds also subtracted a global "overspend vs allocated" term,
-  /// which double-counted category overspend and understated available cash.
+  /// income − expenses, including recurring items whose latest booking is in
+  /// another month. [budgets] do not change the result: leftover category
+  /// room is a budget-plan assumption, not this month's cash. An earlier
+  /// build subtracted a global "overspend vs allocated" term, which
+  /// double-counted category overspend.
   static double availableToSpend({
     required List<MoneyTransaction> transactions,
     required List<BudgetCategory> budgets,
@@ -408,63 +406,14 @@ abstract final class MoneyMath {
     required String mainCurrency,
     required List<CurrencyRate> rates,
   }) {
-    final income = incomeInMonthMain(
+    // [budgets] stays in the signature so callers can pass envelopes. This
+    // month's cash net does not subtract unspent room.
+    return MonthCashflow.compute(
       transactions: transactions,
       monthKeyValue: monthKeyValue,
       mainCurrency: mainCurrency,
       rates: rates,
-      includeExpectedRecurring: true,
-    );
-    final spent = expenseInMonthMain(
-      transactions: transactions,
-      monthKeyValue: monthKeyValue,
-      mainCurrency: mainCurrency,
-      rates: rates,
-      includeExpectedRecurring: true,
-    );
-
-    // Keep the envelope breakdown explicit so budget overspend / unbudgeted
-    // spend stay auditable in tests without changing the result.
-    final monthBudgets =
-        budgets.where((b) => b.monthKey == monthKeyValue).toList();
-    final allocated = monthBudgets.fold<double>(0, (sum, b) => sum + b.allocated);
-    final budgetedCategoryIds = monthBudgets.map((b) => b.categoryId).toSet();
-    final spentBudgeted = transactions
-        .where(
-          (tx) =>
-              tx.type == TransactionType.expense &&
-              monthKey(tx.date) == monthKeyValue &&
-              tx.categoryId != null &&
-              budgetedCategoryIds.contains(tx.categoryId),
-        )
-        .fold<double>(
-          0,
-          (sum, tx) =>
-              sum +
-              toMain(
-                amount: tx.amount,
-                currencyCode: tx.currencyCode,
-                mainCurrency: mainCurrency,
-                rates: rates,
-                overrideRate: tx.exchangeRateToMain,
-              ),
-        );
-    // Expected recurring expenses in budgeted categories also consume budget.
-    final expectedBudgetedRecurring = _expectedRecurringNotYetBooked(
-      transactions: transactions.where((tx) {
-        return tx.categoryId != null &&
-            budgetedCategoryIds.contains(tx.categoryId);
-      }).toList(),
-      type: TransactionType.expense,
-      monthKeyValue: monthKeyValue,
-      mainCurrency: mainCurrency,
-      rates: rates,
-    );
-    final spentBudgetedTotal = spentBudgeted + expectedBudgetedRecurring;
-    final remainingBudgets = allocated - spentBudgetedTotal;
-    final unallocatedIncome = income - allocated;
-    final unbudgetedSpending = spent - spentBudgetedTotal;
-    return remainingBudgets + unallocatedIncome - unbudgetedSpending;
+    ).net;
   }
 
   static List<MoneyTransaction> recurringCandidates(

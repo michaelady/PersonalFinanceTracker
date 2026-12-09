@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import 'money_math.dart';
+import 'month_cashflow.dart';
 import 'recurrence_period.dart';
 
 enum ForecastHorizon {
@@ -37,18 +38,42 @@ class BudgetForecastSummary {
     required this.recurringNetPerPeriod,
     required this.recurringIncomeMonthly,
     required this.plannedExpensesMonthly,
+    required this.monthIncome,
+    required this.monthExpenses,
+    required this.leftoverBudgetRoomMonthly,
+    required this.typicalUnbudgetedOneOffsMonthly,
     required this.series,
   });
 
   final double endOfMonthBalance;
   final double endOfPeriodBalance;
   final double endOfYearBalance;
+
+  /// Budget-plan net for the horizon: recurring income minus recurring
+  /// expenses, leftover category budget room, and typical unbudgeted
+  /// one-offs. Not this month's cash. Home does not show this figure.
   final double monthlyNet;
   final double dailyNet;
   final double recurringNetPerPeriod;
   final double recurringIncomeMonthly;
   final double plannedExpensesMonthly;
+
+  /// Same inputs as [MonthCashflow]: booked this month plus recurring items
+  /// last booked in another month. [monthNet] is Home's available-to-spend
+  /// and Budgets' projected monthly net.
+  final double monthIncome;
+  final double monthExpenses;
+
+  /// Unspent category room above recurring bills, counted only in [monthlyNet].
+  final double leftoverBudgetRoomMonthly;
+
+  /// Average of past unbudgeted one-off expenses, counted only in [monthlyNet].
+  final double typicalUnbudgetedOneOffsMonthly;
+
   final List<ForecastPoint> series;
+
+  /// This month's cash net. Equals [MonthCashflow.net].
+  double get monthNet => monthIncome - monthExpenses;
 
   bool get highSavingsRate {
     if (recurringIncomeMonthly <= 0) return false;
@@ -58,6 +83,11 @@ class BudgetForecastSummary {
 
 /// Cashflow forecast built from each income/expense and its own recurrence.
 ///
+/// [BudgetForecastSummary.monthNet] is this month's cash (the shared figure
+/// Home and Budgets both show). [BudgetForecastSummary.monthlyNet] is a
+/// different plan: the same recurring items, minus leftover category budget
+/// room and typical unbudgeted one-offs. The horizon uses the plan.
+///
 /// Over a horizon of N months:
 ///   periodDelta = Σ income×occurrences − Σ expense×occurrences
 ///               − extra budget room − typical unbudgeted one-offs
@@ -66,11 +96,13 @@ class BudgetForecastSummary {
 /// End of *this calendar month* is different: it starts from the ledger as of
 /// the last day of the month (so already-booked and future-dated rows count
 /// once) then adds unbooked recurring items and leftover budget envelopes.
-/// End of calendar year is that month-end figure plus full months after it.
+/// End of calendar year is that month-end figure plus full months after it,
+/// so in December the two balances are equal.
 ///
 /// Occurrences use each item’s cadence (weekly ≈ 52/year, monthly × N,
 /// yearly × N/12, …). When every item is monthly, period end equals
-/// current + monthlyNet × N.
+/// current + monthlyNet × N. A negative plan lowers that balance; a positive
+/// plan raises it.
 abstract final class BudgetForecast {
   static BudgetForecastSummary project({
     required List<Account> accounts,
@@ -102,6 +134,12 @@ abstract final class BudgetForecast {
     );
 
     final monthlyNet = plan.netOverMonths(1);
+    final cash = MonthCashflow.compute(
+      transactions: transactions,
+      monthKeyValue: MoneyMath.monthKey(asOf),
+      mainCurrency: mainCurrency,
+      rates: rates,
+    );
     final lastDayOfMonth = DateTime(asOf.year, asOf.month + 1, 0);
     final daysInMonth = lastDayOfMonth.day;
 
@@ -146,6 +184,10 @@ abstract final class BudgetForecast {
       recurringNetPerPeriod: recurringNetPerPeriod,
       recurringIncomeMonthly: plan.incomeOverMonths(1),
       plannedExpensesMonthly: plan.expenseOverMonths(1),
+      monthIncome: cash.income,
+      monthExpenses: cash.expenses,
+      leftoverBudgetRoomMonthly: plan.extraBudgetMonthly,
+      typicalUnbudgetedOneOffsMonthly: plan.unbudgetedOneOffMonthly,
       series: _downsample(series, maxPoints: 180),
     );
   }

@@ -9,13 +9,18 @@ import '../../domain/services/csv_data_exchange.dart';
 import '../../domain/services/csv_import_service.dart';
 import '../../domain/services/household_invite.dart';
 import '../../domain/services/money_math.dart';
+import '../../domain/services/month_cashflow.dart';
 import '../../domain/services/portfolio_math.dart';
 import '../../domain/services/supported_currencies.dart';
 import '../../domain/services/yahoo_lots_csv.dart';
 import '../auth/auth_service.dart';
+import '../crypto/account_ledger_key.dart';
 import '../crypto/household_seal.dart';
 import '../crypto/ledger_vault.dart';
+import '../crypto/local_ledger_seal.dart';
 import '../crypto/vault_cipher.dart';
+import '../crypto/vault_crypto.dart';
+import '../persistence/encrypting_user_cloud_store.dart';
 import '../persistence/firestore_household_cloud_store.dart';
 import '../persistence/local_store.dart';
 import '../persistence/user_cloud_store.dart';
@@ -96,6 +101,20 @@ class FinanceRepository extends ChangeNotifier {
   DateTime? snapshotUpdatedAt;
   DateTime? lastCloudSyncedAt;
 
+  /// Extra password (on top of sign-in). Off until the user turns it on, or
+  /// until an existing encrypted copy is found.
+  bool extraPasswordEncryptionEnabled = false;
+
+  /// Sealed local ledger is present and this session has not unlocked it.
+  bool localLedgerLocked = false;
+
+  Uint8List? _localDek;
+  VaultRecord? _localVaultRecord;
+  Map<String, dynamic>? _pendingSeal;
+  final VaultCrypto _ownedCrypto = VaultCrypto();
+
+  VaultCrypto get _vaultCrypto => _ledgerVault?.crypto ?? _ownedCrypto;
+
   late AppSettings settings;
   List<HouseholdProfile> profiles = [];
   List<Account> accounts = [];
@@ -146,6 +165,30 @@ class FinanceRepository extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      Object? sealError;
+      Map<String, dynamic>? sealed;
+      try {
+        sealed = await _store.loadSealed();
+      } catch (e) {
+        sealError = e;
+      }
+      if (sealError != null || sealed != null) {
+        // Encrypted bytes win over any leftover plaintext. Never replace them
+        // with an empty ledger when they cannot be read.
+        _pendingSeal = sealed;
+        localLedgerLocked = true;
+        extraPasswordEncryptionEnabled = true;
+        _seedEmpty();
+        if (sealError != null) {
+          error = 'Encrypted ledger could not be read. It was not replaced.';
+        }
+        quotes = await _store.loadQuotes();
+        finnhubToken = await _store.loadFinnhubToken();
+        alphaVantageToken = await _store.loadAlphaVantageToken();
+        twelveDataToken = await _store.loadTwelveDataToken();
+        return;
+      }
+      extraPasswordEncryptionEnabled = await _store.extraPasswordEnabled();
       final existing = await _store.load();
       if (existing == null) {
         _seedEmpty();
@@ -163,12 +206,15 @@ class FinanceRepository extends ChangeNotifier {
       }
     } catch (e) {
       error = e.toString();
-      _seedEmpty();
+      if (!localLedgerLocked) _seedEmpty();
     } finally {
       await _settleWalkthroughForExistingLedger();
       loading = false;
       notifyListeners();
     }
+
+    // A locked extra-password ledger must not be overwritten by startup sync.
+    if (localLedgerLocked) return;
 
     // Online refresh at startup; keep offline defaults if it fails.
     if (refreshRatesOnInit) {
@@ -362,13 +408,8 @@ class FinanceRepository extends ChangeNotifier {
 
   bool get vaultUnlocked => _ledgerVault?.isUnlocked ?? true;
 
-  bool get vaultNeedsSetup {
-    final vault = _ledgerVault;
-    return vault != null &&
-        vault.metaLoaded &&
-        !vault.hasMeta &&
-        !emailVerificationRequired;
-  }
+  /// The extra password is opt-in from Settings. Sign-in does not ask for one.
+  bool get vaultNeedsSetup => false;
 
   bool get vaultNeedsUnlock {
     final vault = _ledgerVault;
@@ -382,8 +423,10 @@ class FinanceRepository extends ChangeNotifier {
   bool get emailVerificationRequired =>
       _auth.currentUser?.needsEmailVerification ?? false;
 
-  /// Recovery key for the unlocked vault. Null until create or unlock.
-  String? get recoveryKey => _ledgerVault?.recoveryKey;
+  /// Recovery key for the unlocked extra password. Null until create or unlock.
+  String? get recoveryKey => _ledgerVault?.recoveryKey ?? _localRecoveryKey;
+
+  String? _localRecoveryKey;
 
   bool get _hasUploadableLocal =>
       settings.onboardingComplete ||
@@ -403,19 +446,44 @@ class FinanceRepository extends ChangeNotifier {
   }
 
   Future<void> _writeLocalSnapshot() async {
+    if (localLedgerLocked) return;
     snapshotUpdatedAt = DateTime.now().toUtc();
-    await _store.save(snapshot, updatedAt: snapshotUpdatedAt);
+    await _saveLocalOnly();
     if (!_applyingUserCloud) {
       await _pushUserCloudIfSignedIn();
     }
+  }
+
+  /// Plaintext app storage, or the extra-password seal when that is on.
+  Future<void> _saveLocalOnly() async {
+    final dek = _localDek;
+    final record = _localVaultRecord;
+    final updatedAt = snapshotUpdatedAt ?? DateTime.now().toUtc();
+    snapshotUpdatedAt = updatedAt;
+    if (dek != null && record != null) {
+      final packed = await LocalLedgerSeal.pack(
+        crypto: _vaultCrypto,
+        record: record,
+        dek: dek,
+        snapshot: snapshot,
+        updatedAt: updatedAt,
+      );
+      await _store.saveSealed(packed);
+      await _store.removePlaintextSnapshot();
+      return;
+    }
+    await _store.save(snapshot, updatedAt: updatedAt);
   }
 
   bool get _cloudSyncBlocked {
     final user = _auth.currentUser;
     if (user == null) return true;
     if (user.needsEmailVerification) return true;
+    if (localLedgerLocked) return true;
     final vault = _ledgerVault;
-    if (vault != null && !vault.isUnlocked) return true;
+    // No password wrap: the account key can sync. A wrap that is still
+    // locked must not be overwritten.
+    if (vault != null && vault.hasMeta && !vault.isUnlocked) return true;
     return false;
   }
 
@@ -428,6 +496,13 @@ class FinanceRepository extends ChangeNotifier {
       final updatedAt = snapshotUpdatedAt ?? DateTime.now().toUtc();
       snapshotUpdatedAt = updatedAt;
       await _userCloud.save(user.uid, snapshot, updatedAt: updatedAt);
+      final vault = _ledgerVault;
+      if (vault != null &&
+          vault.hasMeta &&
+          vault.isUnlocked &&
+          _localVaultRecord != null) {
+        await vault.persist(user.uid);
+      }
       lastCloudSyncedAt = updatedAt;
       accountSyncError = null;
     } catch (e) {
@@ -443,6 +518,7 @@ class FinanceRepository extends ChangeNotifier {
     notifyListeners();
     try {
       final remote = await _userCloud.load(user.uid);
+      await _healPasswordWrapIfStale(user.uid);
       if (remote == null) {
         if (_hasUploadableLocal) {
           await _pushUserCloudIfSignedIn();
@@ -465,7 +541,7 @@ class FinanceRepository extends ChangeNotifier {
           settings = settings.copyWith(onboardingComplete: true);
         }
         snapshotUpdatedAt = remote.updatedAt.toUtc();
-        await _store.save(snapshot, updatedAt: snapshotUpdatedAt);
+        await _saveLocalOnly();
         lastCloudSyncedAt = snapshotUpdatedAt;
         _applyingUserCloud = false;
         accountSyncMessage = 'Loaded from your account';
@@ -487,26 +563,60 @@ class FinanceRepository extends ChangeNotifier {
     if (user.needsEmailVerification) {
       accountSyncing = false;
       accountSyncMessage =
-          'Check ${user.email ?? 'your inbox'} and verify it before encrypted sync. '
+          'Check ${user.email ?? 'your inbox'} and verify it before sync. '
           'Zentho will not upload until the address is verified.';
       notifyListeners();
       return;
     }
+    if (localLedgerLocked) return;
     final vault = _ledgerVault;
     if (vault != null) {
       await vault.prepare(user.uid);
-      if (!vault.isUnlocked) {
+      if (!vault.hasMeta && _localVaultRecord != null && _localDek != null) {
+        final recovery = _localRecoveryKey;
+        if (recovery != null) {
+          vault.adopt(
+            record: _localVaultRecord!,
+            dek: _localDek!,
+            recoveryKey: recovery,
+          );
+          await vault.persist(user.uid);
+        }
+      }
+      if (vault.hasMeta) {
+        extraPasswordEncryptionEnabled = true;
+        await _store.setExtraPasswordEnabled(true);
+      }
+      if (vault.hasMeta && !vault.isUnlocked) {
         accountSyncing = false;
-        accountSyncMessage = vault.hasMeta
-            ? 'Enter your sync passphrase to decrypt this account. '
-                'A forgotten passphrase cannot be recovered.'
-            : 'Create a sync passphrase before the first upload. '
-                'If you forget it, Zentho cannot recover the cloud copy.';
+        accountSyncMessage =
+            'Enter your extra password to open the encrypted copy. '
+            'A forgotten password cannot be recovered.';
         notifyListeners();
         return;
       }
     }
     await _reconcileUserCloud();
+  }
+
+  /// A password wrap whose data key does not open the online copy is stale.
+  /// If this device still has the extra-password seal, rewrite the copy with
+  /// that key. Otherwise the wrap is removed and the account key stands.
+  Future<void> _healPasswordWrapIfStale(String uid) async {
+    final cloud = _userCloud;
+    final vault = _ledgerVault;
+    if (cloud is! EncryptingUserCloudStore || vault == null) return;
+    if (!cloud.lastLoadUsedAccountKeyDespiteVault) return;
+    final sealed = _pendingSeal ?? await _store.loadSealed();
+    if (sealed != null || _localVaultRecord != null) {
+      if (vault.dek != null) {
+        await _pushUserCloudIfSignedIn();
+      }
+      return;
+    }
+    await vault.delete(uid);
+    extraPasswordEncryptionEnabled = false;
+    await _store.setExtraPasswordEnabled(false);
   }
 
   void _requireEmail(String email) {
@@ -603,18 +713,214 @@ class FinanceRepository extends ChangeNotifier {
     await _afterSignedIn();
   }
 
-  Future<String> createSyncPassphrase(String passphrase) async {
+  Future<String> createSyncPassphrase(String passphrase) {
+    return enableExtraPasswordEncryption(passphrase);
+  }
+
+  /// Turns the extra password on. Local data is sealed first and checked
+  /// before the plaintext copy is removed. The online copy, when signed in,
+  /// is rewritten with the same key.
+  Future<String> enableExtraPasswordEncryption(String passphrase) async {
+    if (localLedgerLocked) {
+      throw const SignInException(
+        'Unlock the ledger before changing the extra password.',
+      );
+    }
+    if (_localVaultRecord != null) {
+      throw const SignInException(
+        'Extra password encryption is already on for this device.',
+      );
+    }
     final user = _auth.currentUser;
     final vault = _ledgerVault;
-    if (user == null || vault == null) {
-      throw const SignInException('Sign in before creating a sync passphrase.');
-    }
-    if (user.needsEmailVerification) {
+    if (user != null && user.needsEmailVerification) {
       throw const SignInException('Verify your email before encrypting sync.');
     }
-    final recovery = await vault.create(user.uid, passphrase);
-    await _reconcileUserCloud();
-    return recovery;
+    if (vault != null && vault.hasMeta && !vault.isUnlocked) {
+      throw const SignInException(
+        'Unlock the extra password before changing it.',
+      );
+    }
+    late final VaultCreated created;
+    try {
+      created = await _vaultCrypto.create(passphrase);
+    } on VaultCryptoException catch (e) {
+      throw SignInException(e.message);
+    }
+    final updatedAt = DateTime.now().toUtc();
+    final packed = await LocalLedgerSeal.pack(
+      crypto: _vaultCrypto,
+      record: created.record,
+      dek: created.dek,
+      snapshot: snapshot,
+      updatedAt: updatedAt,
+    );
+    await _store.saveSealed(packed);
+    try {
+      final check = await LocalLedgerSeal.open(
+        crypto: _vaultCrypto,
+        stored: packed,
+        passphrase: passphrase,
+      );
+      if (check.snapshot.accounts.length != accounts.length ||
+          check.snapshot.transactions.length != transactions.length) {
+        throw const VaultCryptoException(
+          'Could not verify the encrypted copy. Nothing was changed.',
+        );
+      }
+    } catch (e) {
+      await _store.clearSealed();
+      if (e is VaultCryptoException) throw SignInException(e.message);
+      rethrow;
+    }
+
+    _localDek = created.dek;
+    _localVaultRecord = created.record;
+    _localRecoveryKey = created.recoveryKey;
+    snapshotUpdatedAt = updatedAt;
+    extraPasswordEncryptionEnabled = true;
+    localLedgerLocked = false;
+    await _store.setExtraPasswordEnabled(true);
+    await _store.removePlaintextSnapshot();
+
+    if (user != null && vault != null) {
+      vault.adopt(
+        record: created.record,
+        dek: created.dek,
+        recoveryKey: created.recoveryKey,
+      );
+      try {
+        await _pushUserCloudIfSignedIn();
+        await vault.persist(user.uid);
+      } catch (e) {
+        accountSyncError =
+            'Encrypted on this device. The online copy could not be updated: $e';
+      }
+    }
+    notifyListeners();
+    return created.recoveryKey;
+  }
+
+  /// Turns the extra password off. The password is checked before anything is
+  /// deleted. Plaintext is written back, then the seal and the cloud wrap go.
+  Future<void> disableExtraPasswordEncryption(String passphrase) async {
+    final user = _auth.currentUser;
+    final vault = _ledgerVault;
+    final sealed = _pendingSeal ?? await _store.loadSealed();
+    final cloudWrapped = vault != null && vault.hasMeta;
+
+    if (sealed == null && !cloudWrapped) {
+      extraPasswordEncryptionEnabled = false;
+      await _store.setExtraPasswordEnabled(false);
+      notifyListeners();
+      return;
+    }
+    if (cloudWrapped && user == null) {
+      throw const SignInException(
+        'Sign in to turn off the extra password. The online copy is still encrypted.',
+      );
+    }
+    if (vault != null && cloudWrapped && user != null) {
+      try {
+        await vault.unlock(user.uid, passphrase);
+      } on VaultCryptoException catch (e) {
+        throw SignInException(e.message);
+      }
+    }
+
+    if (sealed != null) {
+      try {
+        final opened = await LocalLedgerSeal.open(
+          crypto: _vaultCrypto,
+          stored: sealed,
+          passphrase: passphrase,
+        );
+        _hydrate(opened.snapshot);
+        _ensureSupportedCurrencies();
+        snapshotUpdatedAt = opened.updatedAt;
+      } on VaultCryptoException catch (e) {
+        throw SignInException(e.message);
+      }
+    } else if (cloudWrapped) {
+      await _reconcileUserCloud();
+    } else {
+      throw const SignInException(
+        'Enter the extra password to turn encryption off.',
+      );
+    }
+
+    // Password matched. Rewrite the online copy before dropping the wrap.
+    final updatedAt = snapshotUpdatedAt ?? DateTime.now().toUtc();
+    snapshotUpdatedAt = updatedAt;
+    if (user != null && cloudWrapped) {
+      final accountKey = await AccountLedgerKey.derive(
+        _vaultCrypto.cipher,
+        user.uid,
+      );
+      final cloud = _userCloud;
+      if (cloud is EncryptingUserCloudStore) {
+        await cloud.saveWithKey(
+          user.uid,
+          snapshot,
+          key: accountKey,
+          updatedAt: updatedAt,
+        );
+      } else {
+        await cloud.save(user.uid, snapshot, updatedAt: updatedAt);
+      }
+      await vault.delete(user.uid);
+    }
+
+    _localDek = null;
+    _localVaultRecord = null;
+    _localRecoveryKey = null;
+    _pendingSeal = null;
+    localLedgerLocked = false;
+    await _store.save(snapshot, updatedAt: updatedAt);
+    await _store.clearSealed();
+    extraPasswordEncryptionEnabled = false;
+    await _store.setExtraPasswordEnabled(false);
+    notifyListeners();
+  }
+
+  /// Opens a sealed on-device ledger. A wrong password changes nothing.
+  Future<void> unlockLocalLedger(String passphrase) async {
+    final stored = _pendingSeal ?? await _store.loadSealed();
+    if (stored == null) {
+      throw const SignInException('There is no extra-password ledger on this device.');
+    }
+    final LocalLedgerSeal opened;
+    try {
+      opened = await LocalLedgerSeal.open(
+        crypto: _vaultCrypto,
+        stored: stored,
+        passphrase: passphrase,
+      );
+    } on VaultCryptoException catch (e) {
+      throw SignInException(e.message);
+    }
+    _localDek = opened.dek;
+    _localVaultRecord = opened.record;
+    _localRecoveryKey = opened.recoveryKey;
+    _pendingSeal = null;
+    localLedgerLocked = false;
+    extraPasswordEncryptionEnabled = true;
+    _hydrate(opened.snapshot);
+    _ensureSupportedCurrencies();
+    snapshotUpdatedAt = opened.updatedAt;
+    await _store.removePlaintextSnapshot();
+    final vault = _ledgerVault;
+    if (vault != null) {
+      vault.adopt(
+        record: opened.record,
+        dek: opened.dek,
+        recoveryKey: opened.recoveryKey,
+      );
+    }
+    notifyListeners();
+    if (_auth.currentUser != null) {
+      await _afterSignedIn();
+    }
   }
 
   Future<void> unlockSyncPassphrase(String passphrase) async {
@@ -628,7 +934,29 @@ class FinanceRepository extends ChangeNotifier {
     } on VaultCryptoException catch (e) {
       throw SignInException(e.message);
     }
+    extraPasswordEncryptionEnabled = true;
+    await _store.setExtraPasswordEnabled(true);
+    await _adoptLocalSealIfPasswordMatches(passphrase);
     await _reconcileUserCloud();
+  }
+
+  Future<void> _adoptLocalSealIfPasswordMatches(String passphrase) async {
+    final stored = _pendingSeal ?? await _store.loadSealed();
+    if (stored == null) return;
+    try {
+      final opened = await LocalLedgerSeal.open(
+        crypto: _vaultCrypto,
+        stored: stored,
+        passphrase: passphrase,
+      );
+      _localDek = opened.dek;
+      _localVaultRecord = opened.record;
+      _localRecoveryKey = opened.recoveryKey;
+      localLedgerLocked = false;
+      _pendingSeal = null;
+    } on VaultCryptoException {
+      // The on-device seal uses a different password. Leave it in place.
+    }
   }
 
   Future<void> unlockWithRecoveryKey(String recoveryKey) async {
@@ -822,6 +1150,12 @@ class FinanceRepository extends ChangeNotifier {
       }
     }
     await _store.clear();
+    localLedgerLocked = false;
+    extraPasswordEncryptionEnabled = false;
+    _localDek = null;
+    _localVaultRecord = null;
+    _localRecoveryKey = null;
+    _pendingSeal = null;
     _seedEmpty();
     householdSyncError = null;
     householdSyncMessage = null;
@@ -1860,16 +2194,16 @@ class FinanceRepository extends ChangeNotifier {
         shareTransactions: shareTransactions,
       );
 
-  double availableToSpend([DateTime? date]) {
-    final key = MoneyMath.monthKey(date ?? DateTime.now());
-    return MoneyMath.availableToSpend(
+  MonthCashflow monthCashflow([DateTime? date]) {
+    return MonthCashflow.compute(
       transactions: visibleTransactions,
-      budgets: visibleBudgets,
-      monthKeyValue: key,
+      monthKeyValue: MoneyMath.monthKey(date ?? DateTime.now()),
       mainCurrency: settings.mainCurrency,
       rates: rates,
     );
   }
+
+  double availableToSpend([DateTime? date]) => monthCashflow(date).net;
 
   @override
   void dispose() {

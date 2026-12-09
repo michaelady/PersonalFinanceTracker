@@ -28,8 +28,9 @@ Unsigned-in use stays fully local. The app does not upload until `lib/firebase_o
 Signing in (first-run, Settings, or User):
 
 - **Google**, or **email and password**. Email accounts must open the verification message before anything is uploaded.
-- You then create a **sync passphrase**. Zentho derives a key with PBKDF2-HMAC-SHA256 (600,000 iterations, random salt) and encrypts accounts, transactions, and holdings with AES-GCM before upload. Firestore stores ciphertext at `users/{uid}/data/snapshot` and wrapped keys at `users/{uid}/vault/keys`. The passphrase is not saved and **cannot be recovered** if you forget it.
-- The app shows a **recovery key** you can copy. Keep it outside Zentho. It is the other way to decrypt the cloud copy.
+- An **extra password is off by default**. A new install does not ask for one. The ledger stays in normal app storage. Settings → Extra password turns it on (you set the password) and off again (you confirm that password, and the ledger is written back as normal app storage). If a password wrap or a sealed local ledger already exists, the feature stays on and that data is not replaced.
+- When the extra password is on, Zentho derives a key with PBKDF2-HMAC-SHA256 (600,000 iterations, random salt) and encrypts the ledger with AES-GCM. Firestore stores ciphertext at `users/{uid}/data/snapshot` and wrapped keys at `users/{uid}/vault/keys`. The password is not saved and **cannot be recovered** if you forget it. When it is off, the online copy is still ciphertext, opened with the signed-in account and no second password.
+- Turning the extra password on shows a **recovery key** you can copy. Keep it outside Zentho. It is the other way to decrypt that copy.
 - Quote API tokens and the quote cache stay on the device only.
 - **Delete account** removes the Firestore documents and the Firebase Auth user. The on-device copy remains until you clear all data. The public deletion page is https://michaelady.github.io/zentho-site/delete-account.html.
 
@@ -41,7 +42,7 @@ Public client values for project `zentho-db83e` live in `lib/firebase_options.da
 
 Console steps and `firebase deploy --only firestore:rules`: [`docs/firebase-deploy.md`](docs/firebase-deploy.md). Play Data safety: [`docs/play-data-safety.md`](docs/play-data-safety.md).
 
-On unlock: if the cloud ciphertext is newer (or this device has no ledger yet), it is decrypted into local storage. If only this device has data, it is encrypted and uploaded. Sign-out does not wipe the local copy and drops the key from memory. A plaintext `snapshot` left by an older build is read once and replaced with ciphertext on the next save.
+On unlock of an extra password that is already on: if the cloud ciphertext is newer (or this device has no ledger yet), it is decrypted into local storage. If only this device has data, it is encrypted and uploaded. Sign-out does not wipe the local copy and drops the key from memory. A plaintext `snapshot` left by an older build is read once. The next save stores ciphertext (account key, or the extra password if that is on).
 
 ## Run locally
 
@@ -78,7 +79,7 @@ cp android/key.properties.example android/key.properties
 ./scripts/build-android-aab.sh
 ```
 
-`applicationId` is `com.zentho.zentho`. The version people see is **1.0.8**. `pubspec.yaml` is `1.0.8+16` so Play gets versionCode 16, and that build number is not shown in the app or in APK file names. Do not change the application id after the first Play upload. Never commit `android/key.properties` or the keystore. CI release signing uses the `ZENTHO_KEYSTORE_*` secrets and falls back to the debug key when they are absent. The upload certificate SHA-256 must be registered in Firebase and Play app signing (`docs/firebase-deploy.md`).
+`applicationId` is `com.zentho.zentho`. The version people see is **1.0.9**. `pubspec.yaml` is `1.0.9+17` so Play gets versionCode 17, and that build number is not shown in the app or in APK file names. Do not change the application id after the first Play upload. Never commit `android/key.properties` or the keystore. CI release signing uses the `ZENTHO_KEYSTORE_*` secrets and falls back to the debug key when they are absent. The upload certificate SHA-256 must be registered in Firebase and Play app signing (`docs/firebase-deploy.md`).
 
 ## Test
 

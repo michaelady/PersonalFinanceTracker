@@ -2,7 +2,7 @@
 
 Draft for Play Console → Grow → Store presence → Main store listing. Default language: **English (United States)** or **English (United Kingdom)**. This file is the only locale. Do not add other languages until the copy is translated.
 
-Package name: `com.zentho.zentho`. Shown version of this branch: **1.0.8**. This listing does not change the app.
+Package name: `com.zentho.zentho`. Shown version of this branch: **1.0.9**. This listing does not change the app.
 
 | Field | Text | Limit | Count |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ What you can record
 • Shared entries are for the household. Private entries stay with the active profile. Settings has switches for Show shared and Show private.
 • You can export a CSV, or import a Zentho export, a simple bank CSV, or a Yahoo Finance lots file. A full Zentho import replaces the ledger on this device.
 • Bill scan is optional. On Android, a photo can be sent to a text-recognition service (OCR.space) so you can check the amount. On the web, recognition stays in the browser. You can always type the amount.
-• You can skip sign-in. Nothing is uploaded. Google sign-in and email sign-in are optional. An email address has to be verified before that account syncs. If you sign in, the cloud copy is encrypted on this device before it is uploaded. You choose a passphrase and can export a recovery key. A forgotten passphrase cannot be reset. Zentho cannot read the cloud copy without it. Optional quote tokens stay on the device.
+• You can skip sign-in. Nothing is uploaded. Google sign-in and email sign-in are optional. An email address has to be verified before that account syncs. An extra password is off unless you turn it on in Settings. If you turn it on, that password seals the ledger and the online copy, and you can export a recovery key. A forgotten extra password cannot be reset. Optional quote tokens stay on the device.
 • A household invite link lets someone you invite open a shared encrypted copy. The invite key is not stored on the server.
 • Delete account, when you are signed in, removes the sign-in and the cloud documents. Clear all data wipes this device and returns you to setup.
 • The first time you finish setup, a short walkthrough points at the main screens. Skip hides it. You can replay it from Settings → Help.

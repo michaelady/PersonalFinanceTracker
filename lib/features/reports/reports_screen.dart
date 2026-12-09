@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
 import '../../domain/services/money_math.dart';
+import '../../domain/services/month_cashflow.dart';
 import '../../theme/zentho_colors.dart';
 import '../../widgets/money_text.dart';
 import '../../widgets/responsive.dart';
@@ -101,20 +102,12 @@ class ReportsScreen extends StatelessWidget {
             Text('Cash flow', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
             MoneyText(
-              MoneyMath.incomeInMonthMain(
-                    transactions: repo.visibleTransactions,
-                    monthKeyValue: month,
-                    mainCurrency: currency,
-                    rates: repo.rates,
-                    includeExpectedRecurring: true,
-                  ) -
-                  MoneyMath.expenseInMonthMain(
-                    transactions: repo.visibleTransactions,
-                    monthKeyValue: month,
-                    mainCurrency: currency,
-                    rates: repo.rates,
-                    includeExpectedRecurring: true,
-                  ),
+              MonthCashflow.compute(
+                transactions: repo.visibleTransactions,
+                monthKeyValue: month,
+                mainCurrency: currency,
+                rates: repo.rates,
+              ).net,
               currencyCode: currency,
               signed: true,
               emphasize: true,

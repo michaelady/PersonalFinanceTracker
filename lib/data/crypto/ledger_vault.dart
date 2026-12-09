@@ -71,6 +71,34 @@ class LedgerVault {
     recoveryKey = null;
   }
 
+  /// Installs a wrap created on this device (extra-password enable or unlock)
+  /// so the next cloud save uses the same data key.
+  void adopt({
+    required VaultRecord record,
+    required Uint8List dek,
+    required String recoveryKey,
+  }) {
+    this.record = record;
+    this.dek = dek;
+    this.recoveryKey = recoveryKey;
+    metaLoaded = true;
+  }
+
+  Future<void> persist(String uid) async {
+    final current = record;
+    if (current == null) return;
+    await _documents.save(UserCloudPaths.vault(uid), current.toMap());
+  }
+
+  /// Drops the in-memory wrap without deleting the cloud document.
+  /// Used while rewriting the online copy back to the account key.
+  void forgetWrap() {
+    record = null;
+    dek = null;
+    recoveryKey = null;
+    metaLoaded = true;
+  }
+
   Future<void> delete(String uid) async {
     await _documents.delete(UserCloudPaths.vault(uid));
     lock();

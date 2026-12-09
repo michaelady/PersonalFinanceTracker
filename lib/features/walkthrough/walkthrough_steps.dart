@@ -34,7 +34,8 @@ abstract final class WalkthroughSteps {
       title: 'Home',
       body:
           'This month’s calm number is income minus expenses, including '
-          'recurring items. Net worth sits just below.',
+          'recurring items. Budgets shows the same number as Projected '
+          'monthly net. Net worth sits just below.',
       target: WalkthroughTarget.home,
       shellIndex: 0,
     ),
@@ -60,7 +61,8 @@ abstract final class WalkthroughSteps {
     WalkthroughStep(
       title: 'Budgets',
       body:
-          'A monthly plan. The forecast counts what you have booked and what recurs.',
+          'This month’s net matches Home. The forecast balances are separate: '
+          'they also subtract leftover budget room and typical one-offs.',
       target: WalkthroughTarget.budgets,
       shellIndex: 3,
     ),
@@ -96,10 +98,10 @@ abstract final class WalkthroughSteps {
       title: 'What Zentho is',
       body:
           'Zentho is a personal finance tracker. It does not hold, send, or receive '
-          'money, and it is not financial advice. An account is optional. If you '
-          'sign in, the ledger is encrypted on this device before upload. Export '
-          'the recovery key from the User page. A forgotten passphrase cannot be '
-          'reset. The disclaimer, privacy policy, and Replay walkthrough are in Settings.',
+          'money, and it is not financial advice. An account is optional. An extra '
+          'password is off unless you turn it on in Settings. If you turn it on, '
+          'save the recovery key. A forgotten extra password cannot be reset. '
+          'The disclaimer, privacy policy, and Replay walkthrough are in Settings.',
       target: WalkthroughTarget.user,
     ),
   ];

@@ -133,7 +133,7 @@ If Play asks about `READ_MEDIA_IMAGES` or similar, the manifest strips those. Do
 
 ## Target API, AAB, and Play App Signing
 
-`android/app/build.gradle.kts` sets `compileSdk` and `targetSdk` to at least **36**. `minSdk` is the Flutter stable default (API 24 on the toolchain this branch uses). `versionName` is **1.0.8**. `versionCode` is **16** in `pubspec.yaml` (`1.0.8+16`). Split APKs add an ABI prefix; the AAB uses the pubspec versionCode. Release builds run R8, and the AAB contains the deobfuscation file. Dart symbols and `mapping.txt` are also CI artifacts.
+`android/app/build.gradle.kts` sets `compileSdk` and `targetSdk` to at least **36**. `minSdk` is the Flutter stable default (API 24 on the toolchain this branch uses). `versionName` is **1.0.9**. `versionCode` is **17** in `pubspec.yaml` (`1.0.9+17`). Split APKs add an ABI prefix; the AAB uses the pubspec versionCode. Release builds run R8, and the AAB contains the deobfuscation file. Dart symbols and `mapping.txt` are also CI artifacts.
 
 CI (`.github/workflows/build-android.yml`) already builds the bundle:
 

@@ -10,6 +10,7 @@ import 'data/auth/firebase_auth_service.dart';
 import 'data/auth/identity_toolkit_client.dart';
 import 'data/auth/rest_google_auth_service.dart';
 import 'data/auth/zentho_app_check.dart';
+import 'data/crypto/account_ledger_key.dart';
 import 'data/crypto/ledger_vault.dart';
 import 'data/persistence/encrypting_user_cloud_store.dart';
 import 'data/persistence/firestore_household_cloud_store.dart';
@@ -59,6 +60,8 @@ Future<void> main() async {
         userCloud = EncryptingUserCloudStore(
           documents: documents,
           vault: ledgerVault,
+          accountKey: (uid) =>
+              AccountLedgerKey.derive(ledgerVault!.crypto.cipher, uid),
         );
         householdCloud = FirestoreHouseholdCloudStore();
       } else {
@@ -87,6 +90,8 @@ Future<void> main() async {
         userCloud = EncryptingUserCloudStore(
           documents: documents,
           vault: ledgerVault,
+          accountKey: (uid) =>
+              AccountLedgerKey.derive(ledgerVault!.crypto.cipher, uid),
         );
         householdCloud = FirestoreRestHouseholdCloudStore(
           client: FirestoreRestClient(

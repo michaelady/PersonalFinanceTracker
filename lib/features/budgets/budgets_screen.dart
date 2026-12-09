@@ -48,10 +48,10 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           Text('Budgets', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(
-            'Tap a budget to edit. Forecasts add every recurring income and '
-            'subtract every recurring expense over the period, each using its '
-            'own cadence (weekly, monthly, yearly, …), plus budget room and '
-            'typical one-off spending.',
+            'This month’s net matches Home: income minus expenses, including '
+            'recurring items. The forecast balances are a different plan. They '
+            'also subtract leftover category budget room and typical '
+            'unbudgeted one-offs.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 20),
@@ -61,9 +61,13 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             endOfPeriod: forecast.endOfPeriodBalance,
             periodLabel: _horizon.label,
             endOfYear: forecast.endOfYearBalance,
-            monthlyNet: forecast.monthlyNet,
-            recurringIncome: forecast.recurringIncomeMonthly,
-            plannedExpenses: forecast.plannedExpensesMonthly,
+            monthlyNet: forecast.monthNet,
+            monthIncome: forecast.monthIncome,
+            monthExpenses: forecast.monthExpenses,
+            forecastIncome: forecast.recurringIncomeMonthly,
+            planNet: forecast.monthlyNet,
+            leftoverBudgetRoom: forecast.leftoverBudgetRoomMonthly,
+            typicalOneOffs: forecast.typicalUnbudgetedOneOffsMonthly,
             highSavingsRate: forecast.highSavingsRate,
             unmarkedIncomeCount: repo.visibleTransactions
                 .where(
@@ -331,8 +335,12 @@ class _PredictionCards extends StatelessWidget {
     required this.periodLabel,
     required this.endOfYear,
     required this.monthlyNet,
-    required this.recurringIncome,
-    required this.plannedExpenses,
+    required this.monthIncome,
+    required this.monthExpenses,
+    required this.forecastIncome,
+    required this.planNet,
+    required this.leftoverBudgetRoom,
+    required this.typicalOneOffs,
     required this.highSavingsRate,
     this.unmarkedIncomeCount = 0,
   });
@@ -342,9 +350,19 @@ class _PredictionCards extends StatelessWidget {
   final double endOfPeriod;
   final String periodLabel;
   final double endOfYear;
+
+  /// This month's cash net. Same figure as Home.
   final double monthlyNet;
-  final double recurringIncome;
-  final double plannedExpenses;
+  final double monthIncome;
+  final double monthExpenses;
+
+  /// Recurring income the budget plan can see. Unmarked income is not in this.
+  final double forecastIncome;
+
+  /// Horizon plan, including leftover budget room and typical one-offs.
+  final double planNet;
+  final double leftoverBudgetRoom;
+  final double typicalOneOffs;
   final bool highSavingsRate;
 
   /// Income rows not flagged recurring; they are invisible to the forecast.
@@ -377,17 +395,29 @@ class _PredictionCards extends StatelessWidget {
           child: MoneyText(endOfYear, currencyCode: currency),
         ),
         const SizedBox(height: 8),
-        _PredictTile(
-          label: 'Assumed monthly income',
-          child: MoneyText(recurringIncome, currencyCode: currency, signed: true),
+        Text(
+          'Forecast balances use the budget plan, not this month’s net. '
+          'The plan subtracts leftover category budget room and typical '
+          'unbudgeted one-offs. End of calendar year adds the full months '
+          'after this one, so in December it matches end of month. A negative '
+          'plan lowers the end-of-period balance from today; a positive plan '
+          'raises it.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: ZenthoColors.inkMuted,
+              ),
         ),
-        if (unmarkedIncomeCount > 0 && recurringIncome == 0) ...[
+        const SizedBox(height: 8),
+        _PredictTile(
+          label: 'This month’s income',
+          child: MoneyText(monthIncome, currencyCode: currency, signed: true),
+        ),
+        if (unmarkedIncomeCount > 0 && forecastIncome == 0) ...[
           const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
               key: const Key('budgets-income-hint'),
-              'Predictions only count income marked as recurring. '
+              'The forecast balances only count income marked as recurring. '
               '$unmarkedIncomeCount income transaction'
               '${unmarkedIncomeCount == 1 ? ' is' : 's are'} not: open '
               '${unmarkedIncomeCount == 1 ? 'it' : 'them'} in Activity and tick '
@@ -400,15 +430,15 @@ class _PredictionCards extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         _PredictTile(
-          label: 'Assumed monthly expenses',
-          child: MoneyText(-plannedExpenses, currencyCode: currency, signed: true),
+          label: 'This month’s expenses',
+          child: MoneyText(-monthExpenses, currencyCode: currency, signed: true),
         ),
         const SizedBox(height: 4),
-          Align(
+        Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            'Recurring bills (by cadence) + leftover category budget room + '
-            'typical unbudgeted one-offs',
+            'Booked this month, plus recurring bills not booked yet. '
+            'Same expenses as the Home spend bar.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: ZenthoColors.inkMuted,
                 ),
@@ -417,14 +447,56 @@ class _PredictionCards extends StatelessWidget {
         const SizedBox(height: 8),
         _PredictTile(
           label: 'Projected monthly net',
-          child: MoneyText(monthlyNet, currencyCode: currency, signed: true),
+          child: MoneyText(
+            monthlyNet,
+            key: const Key('projected-monthly-net'),
+            currencyCode: currency,
+            signed: true,
+          ),
         ),
         const SizedBox(height: 4),
         Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            'End of period = today + Σ incomes − Σ expenses '
-            '(each item × how often it recurs in the period)',
+            'Same number as Home: this month’s income minus this month’s '
+            'expenses.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: ZenthoColors.inkMuted,
+                ),
+          ),
+        ),
+        if ((monthlyNet - planNet).abs() >= 0.01) ...[
+          const SizedBox(height: 8),
+          _PredictTile(
+            label: 'Budget plan (not this month’s net)',
+            child: MoneyText(
+              planNet,
+              key: const Key('budget-plan-net'),
+              currencyCode: currency,
+              signed: true,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'If leftover category budget room '
+              '(${_money(leftoverBudgetRoom, currency)}) and typical '
+              'unbudgeted one-offs (${_money(typicalOneOffs, currency)}) '
+              'are spent. The forecast balances above use this plan.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: ZenthoColors.inkMuted,
+                  ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'End of period = today + the budget plan over the period '
+            '(each recurring item × how often it recurs, minus leftover '
+            'budget room and typical one-offs).',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: ZenthoColors.inkMuted,
                 ),
@@ -451,6 +523,11 @@ class _PredictionCards extends StatelessWidget {
       ],
     );
   }
+}
+
+String _money(double amount, String currency) {
+  final format = NumberFormat.currency(name: currency, symbol: '');
+  return '$currency ${format.format(amount.abs()).trim()}';
 }
 
 class _PredictTile extends StatelessWidget {

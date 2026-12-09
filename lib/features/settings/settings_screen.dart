@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../branding/zentho_logo.dart';
+import '../../data/auth/auth_service.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../domain/models/models.dart';
 import '../../domain/services/money_math.dart';
@@ -41,6 +42,23 @@ class SettingsScreen extends StatelessWidget {
               const ZenthoWordmark(showTagline: true, compact: true),
               const SizedBox(height: 24),
               const AccountCloudSection(),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const Key('extra-password-encryption'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Extra password'),
+                subtitle: Text(
+                  repo.extraPasswordEncryptionEnabled
+                      ? 'On. An additional password protects the ledger. '
+                          'Turn off and confirm that password to store it in '
+                          'normal app storage again.'
+                      : 'Off. The ledger stays in normal app storage and '
+                          'nothing asks for an extra password. Turn on to set one.',
+                ),
+                value: repo.extraPasswordEncryptionEnabled,
+                activeThumbColor: ZenthoColors.tealDeep,
+                onChanged: (value) => _setExtraPassword(context, repo, value),
+              ),
               const SizedBox(height: 24),
               Text('Household', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
@@ -309,7 +327,8 @@ class SettingsScreen extends StatelessWidget {
               const FinanceDisclaimer(),
               const SizedBox(height: 8),
               Text(
-                'Offline-first. An optional account syncs an encrypted copy. '
+                'Offline-first. An extra password is off unless you turn it on. '
+                'If you sign in without one, the online copy follows your account. '
                 'Household invite links are separate. Market quotes are delayed.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -318,6 +337,118 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _setExtraPassword(
+    BuildContext context,
+    FinanceRepository repo,
+    bool enable,
+  ) async {
+    final password = TextEditingController();
+    final confirm = TextEditingController();
+    var understand = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text(enable ? 'Set extra password' : 'Turn off extra password'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                enable
+                    ? 'This password is in addition to sign-in. Zentho cannot '
+                        'reset it. The ledger on this device is sealed, and an '
+                        'online copy is rewritten with the same password.'
+                    : 'Enter the extra password. Zentho decrypts the ledger '
+                        'back into normal app storage. A wrong password changes nothing.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Extra password'),
+              ),
+              if (enable) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: confirm,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Confirm password'),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: understand,
+                  onChanged: (value) =>
+                      setLocal(() => understand = value ?? false),
+                  title: const Text(
+                    'I understand a forgotten password cannot be recovered.',
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(enable ? 'Turn on' : 'Turn off'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) {
+      password.dispose();
+      confirm.dispose();
+      return;
+    }
+    if (enable) {
+      if (!understand) {
+        password.dispose();
+        confirm.dispose();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Confirm that a forgotten password cannot be recovered.'),
+          ),
+        );
+        return;
+      }
+      if (password.text != confirm.text) {
+        password.dispose();
+        confirm.dispose();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Passwords do not match.')),
+        );
+        return;
+      }
+    }
+    try {
+      if (enable) {
+        final recovery = await repo.enableExtraPasswordEncryption(password.text);
+        if (!context.mounted) return;
+        await AccountCloudSection.showRecoveryKey(context, recovery);
+      } else {
+        await repo.disableExtraPasswordEncryption(password.text);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Extra password is off. Data is in normal app storage.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(signInErrorMessage(e))),
+      );
+    } finally {
+      password.dispose();
+      confirm.dispose();
+    }
   }
 
   Future<void> _openUri(BuildContext context, Uri uri) async {

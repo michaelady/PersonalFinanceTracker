@@ -1,0 +1,1 @@
+Home and Budgets now show the same monthly net, so those screens agree. Leftover budget room and typical one-offs are a separate plan, not that number. In December, end of month matches end of the calendar year. An extra password is off until you turn it on in Settings, and you can turn it off again with that password. If you already set one, it stays on and your data is kept.

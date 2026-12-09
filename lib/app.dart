@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'data/repositories/finance_repository.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/settings/extra_password_unlock_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/user/household_join_gate.dart';
 import 'features/walkthrough/walkthrough_controller.dart';
@@ -33,6 +34,9 @@ class ZenthoApp extends StatelessWidget {
               return const Scaffold(
                 body: Center(child: CircularProgressIndicator()),
               );
+            }
+            if (repo.localLedgerLocked) {
+              return const ExtraPasswordUnlockScreen();
             }
             if (!repo.settings.onboardingComplete) {
               // Still wrap so an invite link can jump straight into a household.

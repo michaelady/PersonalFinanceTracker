@@ -27,7 +27,7 @@ Deletion removes the Firebase Auth user and the Firestore documents under `users
 | Email address | Yes | No (processed by Google Firebase Auth) | Yes — only if the user signs in | App functionality, Account management | Google account email, or the email they type. Password accounts must verify it. |
 | Name | Yes | No (processed by Google) | Yes — Google display name only | App functionality | Not asked for email/password accounts. |
 | User IDs | Yes | No (Firebase uid) | Yes — only if the user signs in | App functionality, Account management | Firebase Authentication uid. |
-| Financial info | Yes | No | The ledger is the app. Cloud copy is optional (sign-in). | App functionality | Accounts, transactions, budgets, goals, holdings. On device in plaintext. In Firestore only as AES-GCM ciphertext. The passphrase is not uploaded. |
+| Financial info | Yes | No | The ledger is the app. Cloud copy is optional (sign-in). | App functionality | Accounts, transactions, budgets, goals, holdings. On device in normal app storage unless the user turns on an extra password. In Firestore only as AES-GCM ciphertext. An extra password is off by default and is not uploaded. With it off, the online copy opens from the signed-in account. |
 | Photos | Yes, only if the user scans a bill on Android | Sent to OCR.space to read text. Not stored by Zentho. | Yes | App functionality | Web scan stays in the browser (Tesseract.js). Skip scan and type instead. |
 | App activity / diagnostics | No product analytics | — | — | — | No Firebase Analytics `measurementId`. |
 | Device or other IDs | App Check may process an integrity or reCAPTCHA Enterprise token | Processed by Google App Check | Tied to using cloud features once enforcement is on | App functionality, Fraud prevention, security, and compliance | Not used for ads. Web uses Fraud Defense (reCAPTCHA Enterprise). Play Integrity is not registered, and console enforcement is off, so Android does not send an App Check token yet. |
@@ -39,7 +39,7 @@ Deletion removes the Firebase Auth user and the Firestore documents under `users
 
 - Encrypted **in transit**: yes.
 - Users can choose whether the cloud copy exists: yes (guest mode).
-- The cloud copy is encrypted **before** it is uploaded, with a key the user holds (passphrase / recovery key). Say that in the privacy policy rather than inventing a Play checkbox the form does not have. Play’s “encrypted in transit” question is the one that must be Yes.
+- The cloud copy is ciphertext before upload. An extra password is off unless the user turns it on in Settings. When it is on, the key is one the user holds (password / recovery key) and Zentho cannot reset it. When it is off, the signed-in account can open the copy. Say that in the privacy policy rather than inventing a Play checkbox the form does not have. Play’s “encrypted in transit” question is the one that must be Yes.
 
 ## Security practices (the section under Data safety)
 

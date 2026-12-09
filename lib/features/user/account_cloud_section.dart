@@ -40,11 +40,11 @@ class AccountCloudSection extends StatelessWidget {
         Text(
           compact
               ? 'Sign in with Google or email to load a ledger you already keep '
-                  'online, or skip and set up this device. You can do this later '
-                  'on the User page.'
-              : 'Sign in with Google or email to keep an encrypted copy online. '
-                  'Unsigned-in use stays on this device. Household invite links '
-                  'are separate and do not log you in.',
+                  'online, or skip and set up this device. An extra password is '
+                  'off unless you turn it on in Settings.'
+              : 'Sign in with Google or email to keep a copy online. An extra '
+                  'password is optional and off until you turn it on in Settings. '
+                  'Unsigned-in use stays on this device.',
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),
@@ -128,7 +128,7 @@ class AccountCloudSection extends StatelessWidget {
               repo.accountSyncError ??
                   (repo.cloudAccountsAvailable
                       ? 'Sign in to sync accounts, transactions, and holdings. '
-                          'They are encrypted with a passphrase before upload.'
+                          'An extra password is off unless you turn it on in Settings.'
                       : 'Online sync is not available until the Firebase config is filled in.'),
             ),
           ),
@@ -211,6 +211,10 @@ class AccountCloudSection extends StatelessWidget {
         SnackBar(content: Text(signInErrorMessage(e))),
       );
     }
+  }
+
+  static Future<void> showRecoveryKey(BuildContext context, String key) {
+    return _showRecoveryKey(context, key);
   }
 
   static Future<void> _showRecoveryKey(BuildContext context, String key) {
@@ -391,12 +395,10 @@ class _VaultLockState extends State<_VaultLock> {
       children: [
         Text(
           widget.needsSetup
-              ? 'Create a sync passphrase. It encrypts accounts, transactions, '
-                  'and holdings on this device before upload. Zentho and Google '
-                  'never see the passphrase. If you forget it, it cannot be '
-                  'recovered — only a recovery key you save yourself can open the cloud copy.'
-              : 'This account is encrypted. Enter the passphrase to sync. '
-                  'A forgotten passphrase cannot be recovered.',
+              ? 'Set an extra password. It seals the ledger on this device and '
+                  'the online copy. Zentho cannot reset it. Save the recovery key.'
+              : 'This copy uses an extra password. Enter it to sync. '
+                  'A forgotten password cannot be recovered.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),

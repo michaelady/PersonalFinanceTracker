@@ -8,6 +8,11 @@ import '../../domain/models/models.dart';
 class LocalStore {
   static const _prefsKey = 'zentho_finance_snapshot_v1';
   static const _updatedAtKey = 'zentho_finance_snapshot_updated_at_v1';
+
+  /// Extra-password envelope. Presence means the feature stays on even if
+  /// the preference flag was never written.
+  static const sealedSnapshotKey = 'zentho_finance_snapshot_sealed_v1';
+  static const extraPasswordEnabledKey = 'zentho_extra_password_enabled_v1';
   /// v3 stores a real 1Y daily series (v2 compact ~100 bars was labeled `1y`).
   static const _quotesKey = 'zentho_quote_cache_v3';
   static const _finnhubKey = 'zentho_finnhub_token_v1';
@@ -29,6 +34,48 @@ class LocalStore {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Map<String, dynamic>?> loadSealed() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(sealedSnapshotKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      // A corrupt seal must not look like "no ledger". Callers treat a
+      // thrown load as locked data, not as a fresh install.
+      rethrow;
+    }
+  }
+
+  Future<void> saveSealed(Map<String, dynamic> sealed) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(sealedSnapshotKey, jsonEncode(sealed));
+  }
+
+  Future<void> clearSealed() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(sealedSnapshotKey);
+  }
+
+  /// Removes the plaintext snapshot after a verified seal exists.
+  Future<void> removePlaintextSnapshot() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefsKey);
+    await prefs.remove(_updatedAtKey);
+  }
+
+  Future<bool> extraPasswordEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(extraPasswordEnabledKey) ?? false;
+  }
+
+  Future<void> setExtraPasswordEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(extraPasswordEnabledKey, enabled);
   }
 
   Future<void> save(FinanceSnapshot snapshot, {DateTime? updatedAt}) async {
@@ -181,6 +228,8 @@ class LocalStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsKey);
     await prefs.remove(_updatedAtKey);
+    await prefs.remove(sealedSnapshotKey);
+    await prefs.remove(extraPasswordEnabledKey);
     await prefs.remove(_quotesKey);
     await prefs.remove('zentho_quote_cache_v1');
     await prefs.remove(_finnhubKey);

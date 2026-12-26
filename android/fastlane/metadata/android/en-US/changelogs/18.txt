@@ -1,0 +1,1 @@
+Settings now has Rate & Feedback, which opens the Zentho listing on Google Play so you can rate the app and share feedback. After a few sessions or saved transactions, Android may show a dismissible reminder with the same Play Store link. Later waits before asking again. No thanks keeps the reminder from returning. Rate & Feedback stays available in Settings.

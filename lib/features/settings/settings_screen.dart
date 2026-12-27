@@ -22,6 +22,10 @@ import '../bills/bill_scan_flow.dart';
 import '../reports/reports_screen.dart';
 import '../user/account_cloud_section.dart';
 import '../user/user_screen.dart';
+import '../rating/play_store_listing.dart';
+import '../rating/rating_copy.dart';
+import '../rating/rating_prompt_controller.dart';
+import '../rating/rating_prompt_store.dart';
 import '../walkthrough/walkthrough_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -294,6 +298,15 @@ class SettingsScreen extends StatelessWidget {
                   tour.replay();
                 },
               ),
+              ListTile(
+                key: const Key('rate-and-feedback'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.rate_review_outlined),
+                title: const Text(RatingCopy.settingsTitle),
+                subtitle: const Text(RatingCopy.settingsSubtitle),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => _openRateAndFeedback(context),
+              ),
               const SizedBox(height: 24),
               Text('About', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
@@ -454,6 +467,27 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _openUri(BuildContext context, Uri uri) async {
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (launched || !context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Could not open the link')));
+  }
+
+  Future<void> _openRateAndFeedback(BuildContext context) async {
+    RatingPromptController? rating;
+    try {
+      rating = context.read<RatingPromptController>();
+    } on ProviderNotFoundException {
+      rating = null;
+    }
+    if (rating != null) {
+      await rating.markOpenedStore();
+    } else {
+      await RatingPromptStore().markOpenedStore();
+    }
+    final opened = rating != null
+        ? await rating.openListing()
+        : await PlayStoreListing().open();
+    if (opened || !context.mounted) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Could not open the link')));

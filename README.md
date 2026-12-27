@@ -79,7 +79,7 @@ cp android/key.properties.example android/key.properties
 ./scripts/build-android-aab.sh
 ```
 
-`applicationId` is `com.zentho.zentho`. The version people see is **1.0.9**. `pubspec.yaml` is `1.0.9+17` so Play gets versionCode 17, and that build number is not shown in the app or in APK file names. Do not change the application id after the first Play upload. Never commit `android/key.properties` or the keystore. CI release signing uses the `ZENTHO_KEYSTORE_*` secrets and falls back to the debug key when they are absent. The upload certificate SHA-256 must be registered in Firebase and Play app signing (`docs/firebase-deploy.md`).
+`applicationId` is `com.zentho.zentho`. The version people see is **1.0.10**. `pubspec.yaml` is `1.0.10+18` so Play gets versionCode 18, and that build number is not shown in the app or in APK file names. Do not change the application id after the first Play upload. Never commit `android/key.properties` or the keystore. CI release signing uses the `ZENTHO_KEYSTORE_*` secrets and falls back to the debug key when they are absent. The upload certificate SHA-256 must be registered in Firebase and Play app signing (`docs/firebase-deploy.md`).
 
 ## Test
 

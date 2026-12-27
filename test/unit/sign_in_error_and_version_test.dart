@@ -21,10 +21,10 @@ void main() {
         multiLine: true,
       ).firstMatch(pubspec)!.group(1)!;
       final name = raw.split('+').first;
-      expect(name, '1.0.9');
+      expect(name, '1.0.10');
       expect(ZenthoVersion.display, name);
       expect(ZenthoVersion.display.contains('+'), isFalse);
-      expect(ZenthoVersion.display.contains('17'), isFalse);
+      expect(ZenthoVersion.display.contains('18'), isFalse);
     },
   );
 
